@@ -4,6 +4,8 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>NottKaki — Find Your Game</title>
+<!-- EmailJS v4 SDK: active so email notifications work as soon as EMAIL_CONFIG is filled in -->
+<script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
 <style>
   :root {
     --primary: #16a34a;
@@ -77,6 +79,13 @@
   .badge.pro { background: #dc2626; }
   .game-meta { color: var(--muted); font-size: 0.9rem; margin-top: 8px; line-height: 1.5; }
   .player-count { font-weight: 700; color: var(--primary-dark); margin-top: 8px; }
+  .roster { margin-top: 10px; }
+  .roster-title { font-size: 0.8rem; font-weight: 700; color: var(--primary-dark); margin-bottom: 6px; }
+  .roster-chip {
+    display: inline-block; background: #dcfce7; color: #166534;
+    padding: 4px 10px; border-radius: 999px; font-size: 0.8rem; font-weight: 600;
+    margin: 0 6px 6px 0;
+  }
   .game-actions { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
   .game-actions .btn { flex: 1; margin-top: 0; min-width: 130px; }
   .empty { text-align: center; color: var(--muted); padding: 32px 0; }
@@ -116,7 +125,7 @@
 
 <header>
   <h1>🏸 NottKaki</h1>
-  <p>Find your game kaki near you. Jom main! (Let's play!)</p>
+  <p>Find your game kaki/buddy near you. Jom main! (Let's play!)</p>
 </header>
 
 <main>
@@ -130,13 +139,18 @@
     <div class="card">
       <h2 style="margin-bottom:8px;">Host a Game</h2>
       <label for="h-sport">Sport</label>
-      <select id="h-sport">
+      <select id="h-sport" onchange="toggleCustomSport()">
         <option>Badminton</option>
         <option>Futsal</option>
         <option>Basketball</option>
         <option>Tennis</option>
         <option>Pickleball</option>
+        <option>Other…</option>
       </select>
+      <div id="h-custom-sport-wrap" style="display:none;">
+        <label for="h-custom-sport">Custom Activity</label>
+        <input id="h-custom-sport" type="text" placeholder="e.g. Frisbee" />
+      </div>
 
       <label for="h-venue">Venue Name</label>
       <input id="h-venue" type="text" placeholder="e.g. UNM Sports Complex" />
@@ -150,8 +164,14 @@
       <label for="h-end">End Time</label>
       <input id="h-end" type="time" />
 
-      <label for="h-needed">Players Needed</label>
-      <input id="h-needed" type="number" min="1" placeholder="e.g. 4" />
+      <label for="h-needed-mode">Number of Required Players</label>
+      <select id="h-needed-mode" onchange="toggleCustomPlayers()">
+        <option value="unlimited">Unlimited</option>
+        <option value="custom">Custom Number…</option>
+      </select>
+      <div id="h-needed-custom-wrap" style="display:none;">
+        <input id="h-needed" type="number" min="1" step="1" placeholder="e.g. 4 (minimum 1)" />
+      </div>
 
       <label for="h-skill">Skill Level</label>
       <select id="h-skill">
@@ -168,7 +188,29 @@
       <textarea id="h-description" rows="3" placeholder="e.g. Bring own racket, court fee split equally" style="width:100%;padding:11px 12px;border:1px solid var(--border);border-radius:10px;font-size:1rem;font-family:inherit;"></textarea>
 
       <label for="h-whatsapp">Host WhatsApp Number</label>
-      <input id="h-whatsapp" type="tel" inputmode="numeric" placeholder="e.g. 60123456789" />
+      <div style="display:flex;gap:8px;">
+        <select id="h-cc" style="flex:0 0 130px;">
+          <option value="60" selected>+60 (MY)</option>
+          <option value="65">+65 (SG)</option>
+          <option value="62">+62 (ID)</option>
+          <option value="66">+66 (TH)</option>
+          <option value="44">+44 (UK)</option>
+          <option value="1">+1 (US/CA)</option>
+          <option value="61">+61 (AU)</option>
+          <option value="86">+86 (CN)</option>
+          <option value="91">+91 (IN)</option>
+          <option value="other">Other…</option>
+        </select>
+        <input id="h-cc-custom" type="text" inputmode="numeric" placeholder="Code" style="flex:0 0 80px;display:none;" maxlength="5" />
+        <input id="h-whatsapp" type="tel" inputmode="numeric" placeholder="e.g. 123456789" style="flex:1;" />
+      </div>
+      <div class="helper">Please enter a contactable WhatsApp number to ensure smooth game coordination.</div>
+
+      <label for="h-email">Email <span style="font-weight:400;color:var(--muted);">(you'll be notified when players request to join)</span></label>
+      <input id="h-email" type="email" placeholder="e.g. lohwei@gmail.com" />
+
+      <label for="h-price">Price per Person (RM) <span style="font-weight:400;color:var(--muted);">(optional — leave blank or 0 for free)</span></label>
+      <input id="h-price" type="number" min="0" step="0.5" placeholder="e.g. 10" />
 
       <label for="h-pin">4-digit Host PIN</label>
       <input id="h-pin" type="password" inputmode="numeric" maxlength="4" placeholder="e.g. 1234" />
@@ -188,6 +230,7 @@
         <option>Basketball</option>
         <option>Tennis</option>
         <option>Pickleball</option>
+        <option>Other…</option>
       </select>
       <select id="f-skill" onchange="renderGames()">
         <option value="">All Skill Levels</option>
@@ -214,7 +257,25 @@
       <option>Pro</option>
     </select>
     <label for="j-whatsapp">Your WhatsApp Number</label>
-    <input id="j-whatsapp" type="tel" inputmode="numeric" placeholder="e.g. 60123456789" />
+    <div style="display:flex;gap:8px;">
+      <select id="j-cc" style="flex:0 0 130px;">
+        <option value="60" selected>+60 (MY)</option>
+        <option value="65">+65 (SG)</option>
+        <option value="62">+62 (ID)</option>
+        <option value="66">+66 (TH)</option>
+        <option value="44">+44 (UK)</option>
+        <option value="1">+1 (US/CA)</option>
+        <option value="61">+61 (AU)</option>
+        <option value="86">+86 (CN)</option>
+        <option value="91">+91 (IN)</option>
+        <option value="other">Other…</option>
+      </select>
+      <input id="j-cc-custom" type="text" inputmode="numeric" placeholder="Code" style="flex:0 0 80px;display:none;" maxlength="5" />
+      <input id="j-whatsapp" type="tel" inputmode="numeric" placeholder="e.g. 123456789" style="flex:1;" />
+    </div>
+    <div class="helper">Please enter a contactable WhatsApp number to ensure smooth game coordination.</div>
+    <label for="j-email">Your Email <span style="font-weight:400;color:var(--muted);">(you'll be notified when approved)</span></label>
+    <input id="j-email" type="email" placeholder="e.g. ali@gmail.com" />
     <button class="btn" onclick="submitJoinRequest()">Send Request</button>
     <button class="btn secondary" onclick="closeModal('join-modal')">Cancel</button>
     <p class="error-msg" id="join-error"></p>
@@ -260,6 +321,26 @@
   try { getAnalytics(app); } catch (e) { /* analytics unavailable (e.g. offline) */ }
   const db = getFirestore(app);
 
+  // ============================================================
+  // EMAIL NOTIFICATION CONFIG — PASTE YOUR CREDENTIALS HERE
+  // 1. Sign up at https://www.emailjs.com/ and add an email service.
+  // 2. Fill in the values below:
+  //    - publicKey:        your EmailJS account public key
+  //    - serviceId:        your EmailJS service ID (e.g. "service_xxx")
+  //    - joinTemplateId:   template emailed TO THE HOST when someone requests to join
+  //    - approvalTemplateId: template emailed TO THE PLAYER when the host approves them
+  // 3. Also add the EmailJS SDK tag in this file's <head>:
+  //    (script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js" — add opening/closing script tags)
+  // Until configured, email sends are skipped silently in the UI flows.
+  // ============================================================
+  const EMAIL_CONFIG = {
+    enabled: true, // set to false to disable email notifications
+    publicKey: "AlsS_ARLv2tlyzjTY",
+    serviceId: "service_2l1bhke",
+    joinTemplateId: "template_c60izrr",
+    approvalTemplateId: "template_7gudea6"
+  };
+
   // ---- Global state ----
   let games = [];
   let currentJoinGameId = null;
@@ -296,74 +377,85 @@
   }
   window.showToast = showToast;
 
-  // ---- Create game ----
-  let creatingGame = false;
-  async function createGame() {
-    if (creatingGame) return;
-    const err = document.getElementById("host-error");
-    err.style.display = "none";
-    const sport = document.getElementById("h-sport").value;
-    const venue = document.getElementById("h-venue").value.trim();
-    const date = document.getElementById("h-date").value;
-    const start = document.getElementById("h-start").value;
-    const end = document.getElementById("h-end").value;
-    const needed = parseInt(document.getElementById("h-needed").value, 10);
-    const skill = document.getElementById("h-skill").value;
-    const hostName = document.getElementById("h-hostname").value.trim();
-    const description = document.getElementById("h-description").value.trim();
-    const whatsapp = document.getElementById("h-whatsapp").value.trim();
-    const pin = document.getElementById("h-pin").value.trim();
-
-    const fail = (msg) => { err.textContent = msg; err.style.display = "block"; };
-
-    if (!venue) return fail("Please enter a venue name.");
-    if (!date) return fail("Please pick a date.");
-    if (!start) return fail("Please pick a start time.");
-    if (!end) return fail("Please pick an end time.");
-    if (end <= start) return fail("End Time must be after Start Time.");
-    if (!needed || needed < 1) return fail("Players needed must be at least 1.");
-    if (!hostName) return fail("Please enter a host name.");
-    if (!/^\d{10,15}$/.test(whatsapp)) return fail("WhatsApp number must be digits, e.g. 60123456789.");
-    if (!/^\d{4}$/.test(pin)) return fail("PIN must be exactly 4 digits.");
-
-    const createBtn = document.querySelector("#section-host .btn");
-    creatingGame = true;
-    createBtn.disabled = true;
-    createBtn.dataset.originalText = createBtn.textContent;
-    createBtn.textContent = "Creating...";
-
-    try {
-      await addDoc(collection(db, "games"), {
-        sport, venue, date, startTime: start, endTime: end,
-        playersNeeded: needed, skillLevel: skill,
-        hostName, description, hostWhatsapp: whatsapp, hostPin: pin,
-        joinRequests: [],
-        createdAt: serverTimestamp()
-      });
-      document.getElementById("h-venue").value = "";
-      document.getElementById("h-date").value = "";
-      document.getElementById("h-start").value = "";
-      document.getElementById("h-end").value = "";
-      document.getElementById("h-needed").value = "";
-      document.getElementById("h-hostname").value = "";
-      document.getElementById("h-description").value = "";
-      document.getElementById("h-whatsapp").value = "";
-      document.getElementById("h-pin").value = "";
-      showToast("Game created! Players can now request to join.");
-      switchTab("browse");
-    } catch (e) {
-      fail("Could not create game: " + e.message);
-    } finally {
-      creatingGame = false;
-      createBtn.disabled = false;
-      createBtn.textContent = createBtn.dataset.originalText || "Create Game";
-    }
-  }
-  window.createGame = createGame;
-
   // ---- Render feed ----
   function approvedCount(game) {
     return (game.joinRequests || []).filter(r => r.status === "approved").length;
+  }
+
+  // Approvals allowed only when the game is unlimited or under its cap
+  function capReached(game) {
+    if (game.playersNeeded === null || game.playersNeeded === undefined) return false; // unlimited
+    return approvedCount(game) >= game.playersNeeded;
+  }
+
+  function playersNeededLabel(game) {
+    if (game.playersNeeded === null || game.playersNeeded === undefined) return "Unlimited";
+    return String(game.playersNeeded);
+  }
+
+  // ---- Shared helpers ----
+  function isValidEmail(email) {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email);
+  }
+
+  // Two-tier WhatsApp validation. raw = local number typed by user, cc = selected country code
+  // (string like "60" or a custom code). Returns digits-only international number (no +) or null.
+  function normalizeWhatsapp(raw, cc) {
+    let local = String(raw || "").replace(/[\s\-+().]/g, "");
+    const code = String(cc || "").replace(/\D/g, "");
+    if (!/^\d{1,5}$/.test(code)) return null;
+    // strip accidental leading 0(s) from the local number
+    local = local.replace(/^0+/, "");
+    if (!/^\d+$/.test(local) || local.length === 0) return null;
+
+    // Anti-spam: reject all-identical digits and simple ascending/descending sequences
+    if (/^(\d)\1+$/.test(local)) return null;                       // e.g. 11111111
+    const ascending = "123456789", descending = "987654321";
+    if (local.length >= 6 && (ascending.includes(local) || descending.includes(local))) return null; // e.g. 12345678
+
+    const combined = code + local;
+    if (code === "60") {
+      // Malaysian mobile: 11 + 8 digits, or 10 / 12–19 + 7 digits
+      const validMY = /^11\d{8}$/.test(local) || /^(10|1[2-9])\d{7}$/.test(local);
+      return validMY ? combined : null;
+    }
+    // Other countries: 8–15 digits total including country code
+    return (/^\d{8,15}$/.test(combined)) ? combined : null;
+  }
+
+  // Wire up country-code dropdowns: show custom input when "other" selected
+  function setupCountryCode(selectId, customId) {
+    const sel = document.getElementById(selectId);
+    const custom = document.getElementById(customId);
+    sel.addEventListener("change", () => {
+      const other = sel.value === "other";
+      custom.style.display = other ? "" : "none";
+      if (other) custom.focus();
+    });
+  }
+
+  function minutesOf(t) {
+    const [h, m] = t.split(":").map(Number);
+    return h * 60 + m;
+  }
+
+  // Returns { valid, minutes } where minutes spans midnight when end < start (overnight)
+  function gameDuration(start, end) {
+    const s = minutesOf(start), e = minutesOf(end);
+    let diff = e - s;
+    if (diff < 0) diff += 24 * 60; // overnight game
+    return { valid: diff > 0, minutes: diff };
+  }
+
+  function todayMalaysia() {
+    // UTC+8 always for Malaysia; shift the UTC clock by 8h and read the date
+    const now = new Date(Date.now() + 8 * 60 * 60 * 1000);
+    return now.toISOString().slice(0, 10);
+  }
+
+  function formatDuration(mins) {
+    const h = Math.floor(mins / 60), m = mins % 60;
+    return `${h ? h + " hrs" : ""}${h && m ? " " : ""}${m ? m + " min" : ""}` || "0 min";
   }
 
   function formatTimeWindow(date, start, end) {
@@ -379,15 +471,149 @@
       return `${h12}:${String(m).padStart(2, "0")} ${suffix}`;
     };
     let windowStr = fmt(start);
-    if (end) windowStr += ` – ${fmt(end)}`;
+    let plusDay = "";
+    if (end) {
+      windowStr += ` – ${fmt(end)}`;
+      if (start && end && gameDuration(start, end).minutes < 24 * 60 && minutesOf(end) <= minutesOf(start)) {
+        plusDay = " (+1 day)"; // overnight: end clock time is earlier than or equal to start
+      }
+    }
     let durationStr = "";
     if (start && end) {
-      const [sh, sm] = start.split(":").map(Number);
-      const [eh, em] = end.split(":").map(Number);
-      const mins = (eh * 60 + em) - (sh * 60 + sm);
-      if (mins > 0) durationStr = ` (${Math.floor(mins / 60) ? Math.floor(mins / 60) + " hrs" : ""}${Math.floor(mins / 60) && mins % 60 ? " " : ""}${mins % 60 ? mins % 60 + " min" : ""})`;
+      const { minutes } = gameDuration(start, end);
+      if (minutes > 0 && minutes < 24 * 60) durationStr = ` (${formatDuration(minutes)})`;
     }
-    return `${dateStr} · ${windowStr}${durationStr}`;
+    return `${dateStr} · ${windowStr}${plusDay}${durationStr}`;
+  }
+
+  // ---- Email notification hooks ----
+  // Uses EMAIL_CONFIG at the top of this script. A subtle toast shows send status.
+  async function sendEmailNotification(templateId, payload) {
+    if (!EMAIL_CONFIG.enabled || !templateId) return;
+    try {
+      if (typeof emailjs === "undefined") throw new Error("EmailJS SDK not loaded");
+      await emailjs.send(EMAIL_CONFIG.serviceId, templateId, payload);
+      showToast("📧 Notification email sent.");
+    } catch (e) {
+      console.warn("Email send failed:", e);
+      showToast("⚠️ Could not send notification email: " + e.message);
+    }
+  }
+
+  const sendJoinRequestEmail = (game, player) =>
+    sendEmailNotification(EMAIL_CONFIG.joinTemplateId, {
+      to_email: game.hostEmail, host_name: game.hostName,
+      player_name: player.nickname, player_whatsapp: player.whatsapp,
+      game: `${sportDisplay(game)} @ ${game.venue}`
+    });
+  const sendApprovalEmail = (game, player) =>
+    sendEmailNotification(EMAIL_CONFIG.approvalTemplateId, {
+      to_email: player.email, player_name: player.nickname,
+      game: `${sportDisplay(game)} @ ${game.venue}`, when: formatTimeWindow(game.date, game.startTime, game.endTime),
+      host_contact: game.hostWhatsapp
+    });
+
+  // ---- Create game ----
+  let creatingGame = false;
+  async function createGame() {
+    if (creatingGame) return;
+    const err = document.getElementById("host-error");
+    err.style.display = "none";
+    const sportRaw = document.getElementById("h-sport").value;
+    const customSport = sportRaw === "Other…" ? document.getElementById("h-custom-sport").value.trim() : "";
+    const venue = document.getElementById("h-venue").value.trim();
+    const date = document.getElementById("h-date").value;
+    const start = document.getElementById("h-start").value;
+    const end = document.getElementById("h-end").value;
+    const neededMode = document.getElementById("h-needed-mode").value;
+    let needed = null; // null = unlimited
+    if (neededMode === "custom") {
+      needed = parseInt(document.getElementById("h-needed").value, 10);
+      if (!needed || needed < 1) return fail("Custom number of players must be a whole number of at least 1.");
+    }
+    if (sportRaw === "Other…" && !customSport) return fail("Please enter the custom activity name (e.g. Frisbee).");
+    const skill = document.getElementById("h-skill").value;
+    const hostName = document.getElementById("h-hostname").value.trim();
+    const description = document.getElementById("h-description").value.trim();
+    const cc = document.getElementById("h-cc").value === "other"
+      ? document.getElementById("h-cc-custom").value.trim()
+      : document.getElementById("h-cc").value;
+    const whatsappRaw = document.getElementById("h-whatsapp").value.trim();
+    const email = document.getElementById("h-email").value.trim();
+    const priceRaw = document.getElementById("h-price").value.trim();
+    const pin = document.getElementById("h-pin").value.trim();
+
+    const fail = (msg) => { err.textContent = msg; err.style.display = "block"; };
+
+    if (!venue) return fail("Please enter a venue name.");
+    if (!date) return fail("Please pick a date.");
+    if (date < todayMalaysia()) return fail(`Game date cannot be earlier than today (${todayMalaysia()}, Malaysia time).`);
+    if (!start) return fail("Please pick a start time.");
+    if (!end) return fail("Please pick an end time.");
+    if (start === end) return fail("End Time cannot be the same as Start Time. (Overnight games like 10:00 PM – 12:00 AM are fine!)");
+    const whatsapp = normalizeWhatsapp(whatsappRaw, cc);
+    if (!whatsapp) return fail("WhatsApp number invalid. For +60: enter e.g. 123456789 (10-19 + 7 digits or 11 + 8 digits, no leading 0). Other countries: 8–15 digits total.");
+    if (!hostName) return fail("Please enter a host name.");
+    if (!isValidEmail(email)) return fail("Please enter a valid email address.");
+    const price = priceRaw === "" ? 0 : parseFloat(priceRaw);
+    if (isNaN(price) || price < 0) return fail("Price must be 0 or a positive number.");
+    if (!/^\d{4}$/.test(pin)) return fail("PIN must be exactly 4 digits.");
+
+    const createBtn = document.querySelector("#section-host .btn");
+    creatingGame = true;
+    createBtn.disabled = true;
+    createBtn.dataset.originalText = createBtn.textContent;
+    createBtn.textContent = "Creating...";
+
+    try {
+      await addDoc(collection(db, "games"), {
+        sport: sportRaw, customSport, venue, date, startTime: start, endTime: end,
+        playersNeeded: needed, skillLevel: skill,
+        hostName, hostEmail: email, description,
+        hostWhatsapp: whatsapp, pricePerPerson: price, hostPin: pin,
+        joinRequests: [],
+        createdAt: serverTimestamp()
+      });
+      document.getElementById("h-venue").value = "";
+      document.getElementById("h-date").value = "";
+      document.getElementById("h-start").value = "";
+      document.getElementById("h-end").value = "";
+      document.getElementById("h-needed-mode").value = "unlimited";
+      document.getElementById("h-needed").value = "";
+      document.getElementById("h-needed-custom-wrap").style.display = "none";
+      document.getElementById("h-sport").value = "Badminton";
+      document.getElementById("h-custom-sport").value = "";
+      document.getElementById("h-custom-sport-wrap").style.display = "none";
+      document.getElementById("h-hostname").value = "";
+      document.getElementById("h-description").value = "";
+      document.getElementById("h-whatsapp").value = "";
+      document.getElementById("h-cc-custom").value = "";
+      document.getElementById("h-cc").value = "60";
+      document.getElementById("h-cc-custom").style.display = "none";
+      document.getElementById("h-email").value = "";
+      document.getElementById("h-price").value = "";
+      document.getElementById("h-pin").value = "";
+      showToast("Game created! Players can now request to join.");
+      switchTab("browse");
+    } catch (e) {
+      fail("Could not create game: " + e.message);
+    } finally {
+      creatingGame = false;
+      createBtn.disabled = false;
+      createBtn.textContent = createBtn.dataset.originalText || "Create Game";
+    }
+  }
+  window.createGame = createGame;
+
+  function priceLabel(price) {
+    const p = parseFloat(price);
+    if (!p || p <= 0) return "Free";
+    return `RM ${p} / person`;
+  }
+
+  // Display name for a game's activity: custom name when sport is "Other…"
+  function sportDisplay(game) {
+    return game.sport === "Other…" ? (game.customSport || "Other") : (game.sport || "");
   }
 
   function renderGames() {
@@ -399,7 +625,7 @@
     );
 
     if (filtered.length === 0) {
-      list.innerHTML = '<p class="empty">No games found. Host one to get things started! 🏀</p>';
+      list.innerHTML = '<p class="empty">No games found. Host one to get things started!</p>';
       return;
     }
 
@@ -409,7 +635,7 @@
       return `
       <div class="card game-card">
         <div class="game-top">
-          <span class="game-sport">${escapeHtml(g.sport || "")}</span>
+          <span class="game-sport">${escapeHtml(sportDisplay(g))}</span>
           <span class="badge ${badgeClass}">${escapeHtml(g.skillLevel || "")}</span>
         </div>
         <div class="game-meta">
@@ -417,14 +643,28 @@
           🕒 ${escapeHtml(formatTimeWindow(g.date, g.startTime, g.endTime))}<br>
           👤 Host: ${escapeHtml(g.hostName || "Anonymous")} · <a href="https://wa.me/${escapeHtml(g.hostWhatsapp || "")}" target="_blank" style="color:var(--primary-dark);font-weight:600;">WhatsApp: ${escapeHtml(g.hostWhatsapp || "")}</a>
           ${g.description ? `<br>📝 ${escapeHtml(g.description)}` : ""}
+          <br>💰 ${escapeHtml(priceLabel(g.pricePerPerson))}
         </div>
-        <div class="player-count">👥 ${approved} approved / ${g.playersNeeded ?? "?"} players needed</div>
+        <div class="player-count">👥 ${approved} approved / ${escapeHtml(playersNeededLabel(g))} players needed</div>
+        ${rosterHtml(g)}
         <div class="game-actions">
           <button class="btn small" onclick="openJoinModal('${g.id}', \`${escapeHtml(g.sport || "")} @ ${escapeHtml(g.venue || "")}\`)">Request to Join</button>
           <button class="btn small secondary" onclick="openManageModal('${g.id}', \`${escapeHtml(g.sport || "")} @ ${escapeHtml(g.venue || "")}\`)">Host Manage</button>
         </div>
       </div>`;
     }).join("");
+  }
+  window.renderGames = renderGames;
+
+  // Public roster view: confirmed players shown on every game card, live for all users
+  function rosterHtml(game) {
+    const roster = (game.joinRequests || []).filter(r => r.status === "approved");
+    if (roster.length === 0) return "";
+    return `
+        <div class="roster">
+          <div class="roster-title">✅ Confirmed players</div>
+          ${roster.map(r => `<span class="roster-chip" title="Skill: ${escapeHtml(r.skillLevel || "")}">👤 ${escapeHtml(r.nickname || "Player")}</span>`).join("")}
+        </div>`;
   }
 
   function escapeHtml(str) {
@@ -444,11 +684,17 @@
     err.style.display = "none";
     const nick = document.getElementById("j-nick").value.trim();
     const skill = document.getElementById("j-skill").value;
-    const whatsapp = document.getElementById("j-whatsapp").value.trim();
+    const jcc = document.getElementById("j-cc").value === "other"
+      ? document.getElementById("j-cc-custom").value.trim()
+      : document.getElementById("j-cc").value;
+    const whatsappRaw = document.getElementById("j-whatsapp").value.trim();
+    const email = document.getElementById("j-email").value.trim();
     const fail = (msg) => { err.textContent = msg; err.style.display = "block"; };
 
     if (!nick) return fail("Please enter a nickname.");
-    if (!/^\d{10,15}$/.test(whatsapp)) return fail("WhatsApp number must be digits, e.g. 60123456789.");
+    const whatsapp = normalizeWhatsapp(whatsappRaw, jcc);
+    if (!whatsapp) return fail("WhatsApp number invalid. For +60: enter e.g. 123456789 (10-19 + 7 digits or 11 + 8 digits, no leading 0). Other countries: 8–15 digits total.");
+    if (!isValidEmail(email)) return fail("Please enter a valid email address.");
 
     const game = games.find(g => g.id === currentJoinGameId);
     if (!game) return fail("Game not found. Please refresh.");
@@ -457,14 +703,21 @@
       return fail("You have already requested to join this game.");
     }
 
+    const player = { nickname: nick, skillLevel: skill, whatsapp, email, status: "pending" };
+
     try {
       const ref = doc(db, "games", currentJoinGameId);
       await updateDoc(ref, {
-        joinRequests: [...requests, { nickname: nick, skillLevel: skill, whatsapp, status: "pending" }]
+        joinRequests: [...requests, player]
       });
+      await sendJoinRequestEmail(game, player); // notifies host (hook; no-op until provider configured)
       closeModal("join-modal");
       document.getElementById("j-nick").value = "";
       document.getElementById("j-whatsapp").value = "";
+      document.getElementById("j-cc-custom").value = "";
+      document.getElementById("j-cc").value = "60";
+      document.getElementById("j-cc-custom").style.display = "none";
+      document.getElementById("j-email").value = "";
       showToast("Request sent! The host will review it soon. 🤝");
     } catch (e) {
       fail("Could not send request: " + e.message);
@@ -507,27 +760,186 @@
     if (!game) return;
     const requests = game.joinRequests || [];
     const panel = document.getElementById("manage-panel");
+    const full = capReached(game);
 
-    if (requests.length === 0) {
-      panel.innerHTML = '<p class="empty">No join requests yet.</p>';
-      return;
-    }
-
-    panel.innerHTML = `<button class="btn danger" onclick="deleteGame()">Delete Game</button>` +
-      (requests.length === 0 ? '<p class="empty">No join requests yet.</p>' : requests.map((r, i) => `
+    const requestRows = requests.length === 0
+      ? '<p class="empty">No join requests yet.</p>'
+      : requests.map((r, i) => {
+        const approvedRow = r.status === "approved";
+        const blocked = r.status === "pending" && full;
+        return `
       <div class="request-row">
         <div class="request-info">
           <strong>${escapeHtml(r.nickname)}</strong> <span class="status-tag status-${r.status}">${escapeHtml(r.status)}</span>
           <span>Skill: ${escapeHtml(r.skillLevel)} · ${escapeHtml(r.whatsapp)}</span>
         </div>
-        ${r.status === "pending" ? `
-          <button class="btn small" onclick="setRequestStatus(${i}, 'approved')">Approve</button>
-          <button class="btn small danger" onclick="setRequestStatus(${i}, 'rejected')">Reject</button>` : ""}
-        ${r.status === "approved" ? `<a class="btn small wa-btn" style="text-decoration:none;text-align:center;" target="_blank" href="https://wa.me/${escapeHtml(r.whatsapp)}">WhatsApp Player</a>` : ""}
-      </div>
-    `).join(""));
+        ${r.status === "pending" ? (blocked
+          ? `<button class="btn small" disabled title="Player cap reached — remove an approved player to enable">Approve</button>
+             <button class="btn small danger" onclick="setRequestStatus(${i}, 'rejected')">Reject</button>`
+          : `<button class="btn small" onclick="setRequestStatus(${i}, 'approved')">Approve</button>
+             <button class="btn small danger" onclick="setRequestStatus(${i}, 'rejected')">Reject</button>`) : ""}
+        ${approvedRow ? `<a class="btn small wa-btn" style="text-decoration:none;text-align:center;" target="_blank" href="https://wa.me/${escapeHtml(r.whatsapp)}">WhatsApp Player</a>
+             <button class="btn small danger" onclick="removeApprovedPlayer(${i})">Remove</button>` : ""}      </div>
+    `;
+      }).join("");
+
+    panel.innerHTML =
+      `<div style="margin-bottom:8px;font-size:0.85rem;color:var(--muted);">👥 ${approvedCount(game)} approved / ${escapeHtml(playersNeededLabel(game))} players needed${full ? " — <strong style='color:var(--danger);'>cap reached</strong>" : ""}</div>` +
+      buildEditForm(game) +
+      `<button class="btn secondary" style="border-color:#25d366;color:#128c4a;" onclick="copyWhatsAppReminder()">📋 Copy WhatsApp Reminder</button>` +
+      `<button class="btn danger" onclick="deleteGame()">Delete Game</button>` +
+      requestRows;
   }
+
+  // ---- Edit Game Details form (PIN-protected manage panel) ----
+  function buildEditForm(game) {
+    const d = game.date || "";
+    const st = game.startTime || "";
+    const et = game.endTime || "";
+    const price = game.pricePerPerson !== undefined && game.pricePerPerson !== null ? game.pricePerPerson : "";
+    const unlimited = game.playersNeeded === null || game.playersNeeded === undefined;
+    return `
+    <div style="border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:14px;">
+      <h3 style="font-size:1rem;margin-bottom:4px;">✏️ Edit Game Details</h3>
+      <p class="sub">Updates apply immediately across the app.</p>
+      <label for="e-venue">Venue / Location</label>
+      <input id="e-venue" type="text" value="${escapeHtml(game.venue || "")}" />
+      <label for="e-date">Date</label>
+      <input id="e-date" type="date" value="${escapeHtml(d)}" min="${todayMalaysia()}" />
+      <div style="display:flex;gap:8px;">
+        <div style="flex:1;">
+          <label for="e-start">Start Time</label>
+          <input id="e-start" type="time" value="${escapeHtml(st)}" />
+        </div>
+        <div style="flex:1;">
+          <label for="e-end">End Time</label>
+          <input id="e-end" type="time" value="${escapeHtml(et)}" />
+        </div>
+      </div>
+      <label for="e-price">Price per Person (RM) <span style="font-weight:400;color:var(--muted);">(blank or 0 = free)</span></label>
+      <input id="e-price" type="number" min="0" step="0.5" value="${escapeHtml(String(price))}" />
+      <label for="e-needed-mode">Number of Required Players</label>
+      <select id="e-needed-mode" onchange="toggleEditPlayers()">
+        <option value="unlimited" ${unlimited ? "selected" : ""}>Unlimited</option>
+        <option value="custom" ${unlimited ? "" : "selected"}>Custom Number…</option>
+      </select>
+      <div id="e-needed-custom-wrap" style="display:${unlimited ? "none" : ""};">
+        <label for="e-needed" style="margin-top:8px;">Custom Number (min 1)</label>
+        <input id="e-needed" type="number" min="1" step="1" value="${unlimited ? "" : escapeHtml(String(game.playersNeeded))}" />
+        <div class="helper" id="e-cap-note" style="margin-top:6px;">Currently ${approvedCount(game)} approved player(s). You cannot set the limit below this number.</div>
+      </div>
+      <button class="btn" onclick="saveGameEdits()">💾 Save Changes</button>
+      <p class="error-msg" id="edit-error"></p>
+    </div>`;
+  }
+
+  window.toggleEditPlayers = function () {
+    const mode = document.getElementById("e-needed-mode").value;
+    document.getElementById("e-needed-custom-wrap").style.display = mode === "custom" ? "" : "none";
+  };
+
+  window.saveGameEdits = async function () {
+    const err = document.getElementById("edit-error");
+    err.style.display = "none";
+    const game = games.find(g => g.id === currentManageGameId);
+    if (!game || !pinVerified) return;
+    const fail = (msg) => { err.textContent = msg; err.style.display = "block"; };
+
+    const venue = document.getElementById("e-venue").value.trim();
+    const date = document.getElementById("e-date").value;
+    const start = document.getElementById("e-start").value;
+    const end = document.getElementById("e-end").value;
+    const priceRaw = document.getElementById("e-price").value.trim();
+    const neededMode = document.getElementById("e-needed-mode").value;
+    let needed = null; // unlimited
+    if (neededMode === "custom") {
+      needed = parseInt(document.getElementById("e-needed").value, 10);
+      if (!needed || needed < 1) return fail("Custom number of players must be a whole number of at least 1.");
+    }
+
+    if (!venue) return fail("Please enter a venue name.");
+    if (!date) return fail("Please pick a date.");
+    if (date < todayMalaysia()) return fail(`Game date cannot be earlier than today (${todayMalaysia()}, Malaysia time).`);
+    if (!start) return fail("Please pick a start time.");
+    if (!end) return fail("Please pick an end time.");
+    if (start === end) return fail("End Time cannot be the same as Start Time. (Overnight games like 10:00 PM – 12:00 AM are fine!)");
+    const price = priceRaw === "" ? 0 : parseFloat(priceRaw);
+    if (isNaN(price) || price < 0) return fail("Price must be 0 or a positive number.");
+
+    // Cap validation: cannot set the limit below the current approved count
+    const approved = approvedCount(game);
+    if (needed !== null && needed < approved) {
+      return fail(`Cannot set the limit to ${needed} — you currently have ${approved} approved player(s). Remove excess approved players first, or choose Unlimited.`);
+    }
+
+    try {
+      await updateDoc(doc(db, "games", currentManageGameId), {
+        venue, date, startTime: start, endTime: end,
+        pricePerPerson: price,
+        playersNeeded: needed
+      });
+      showToast("✅ Changes saved! Game details updated.");
+      // renderManagePanel + cards refresh automatically via the live onSnapshot feed
+    } catch (e) {
+      fail("Could not save changes: " + e.message);
+    }
+  };
   window.renderManagePanel = renderManagePanel;
+
+  // Copy a pre-filled reminder message (game details + confirmed roster) to the clipboard
+  window.copyWhatsAppReminder = async function () {
+    const game = games.find(g => g.id === currentManageGameId);
+    if (!game || !pinVerified) return;
+    const roster = (game.joinRequests || []).filter(r => r.status === "approved");
+    const rosterText = roster.length
+      ? roster.map(r => `• ${r.nickname} (${r.whatsapp})`).join("\n")
+      : "• (no confirmed players yet)";
+    const msg =
+      `Hi everyone! Reminder for our upcoming game 🏸\n\n` +
+      `Game: ${sportDisplay(game) || ""}\n` +
+      `Venue: ${game.venue || ""}\n` +
+      `When: ${formatTimeWindow(game.date, game.startTime, game.endTime) || ""}\n` +
+      `Host: ${game.hostName || ""} (${game.hostWhatsapp || ""})\n` +
+      `Price: ${priceLabel(game.pricePerPerson)}\n\n` +
+      `Confirmed players:\n${rosterText}\n\n` +
+      `${game.description ? "Notes: " + game.description + "\n\n" : ""}See you there! 💪`;
+    try {
+      await navigator.clipboard.writeText(msg);
+      showToast("📋 Reminder copied! Paste it into the WhatsApp group.");
+    } catch (e) {
+      // Fallback for browsers without the async clipboard API
+      const ta = document.createElement("textarea");
+      ta.value = msg;
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand("copy");
+        showToast("📋 Reminder copied! Paste it into the WhatsApp group.");
+      } catch (err) {
+        showToast("⚠️ Could not copy automatically. Please copy manually.");
+      }
+      ta.remove();
+    }
+  };
+
+  // Remove an approved player from the roster at any time
+  window.removeApprovedPlayer = async function (index) {
+    const game = games.find(g => g.id === currentManageGameId);
+    if (!game || !pinVerified) return;
+    const requests = [...(game.joinRequests || [])];
+    if (!requests[index]) return;
+    const name = requests[index].nickname || "this player";
+    if (!confirm(`Remove ${name} from the approved roster?`)) return;
+    try {
+      await updateDoc(doc(db, "games", currentManageGameId), {
+        joinRequests: requests.filter((_, i) => i !== index)
+      });
+      showToast(`${name} removed from the roster.`);
+      // renderManagePanel runs automatically via the live onSnapshot feed
+    } catch (e) {
+      showToast("Remove failed: " + e.message);
+    }
+  };
 
   window.deleteGame = async function () {
     if (!pinVerified) return;
@@ -546,11 +958,17 @@
   window.setRequestStatus = async function (index, status) {
     const game = games.find(g => g.id === currentManageGameId);
     if (!game || !pinVerified) return;
+    if (status === "approved" && capReached(game)) {
+      showToast("⚠️ Player cap reached. Remove an approved player first, or the game must be Unlimited.");
+      renderManagePanel();
+      return;
+    }
     const requests = [...(game.joinRequests || [])];
     if (!requests[index]) return;
     requests[index] = { ...requests[index], status };
     try {
       await updateDoc(doc(db, "games", currentManageGameId), { joinRequests: requests });
+      if (status === "approved") await sendApprovalEmail(game, requests[index]); // notifies player
       renderManagePanel();
       showToast(status === "approved" ? "Player approved! 🎉" : "Request rejected.");
     } catch (e) {
@@ -568,6 +986,34 @@
   document.querySelectorAll(".modal-backdrop").forEach(bd => {
     bd.addEventListener("click", (e) => { if (e.target === bd) bd.classList.remove("open"); });
   });
+
+  // Date input can't be earlier than today (Malaysia time, UTC+8)
+  document.getElementById("h-date").min = todayMalaysia();
+
+  // Country-code dropdowns: reveal custom input on "Other…"
+  setupCountryCode("h-cc", "h-cc-custom");
+  setupCountryCode("j-cc", "j-cc-custom");
+
+  // "Unlimited" vs "Custom Number" players toggle
+  function toggleCustomPlayers() {
+    const mode = document.getElementById("h-needed-mode").value;
+    document.getElementById("h-needed-custom-wrap").style.display = mode === "custom" ? "" : "none";
+    if (mode === "custom") document.getElementById("h-needed").focus();
+  }
+  window.toggleCustomPlayers = toggleCustomPlayers;
+
+  // "Other…" sport: reveal required custom activity input
+  function toggleCustomSport() {
+    const other = document.getElementById("h-sport").value === "Other…";
+    document.getElementById("h-custom-sport-wrap").style.display = other ? "" : "none";
+    if (other) document.getElementById("h-custom-sport").focus();
+  }
+  window.toggleCustomSport = toggleCustomSport;
+
+  // Initialize EmailJS as soon as credentials are filled in
+  if (EMAIL_CONFIG.enabled && typeof emailjs !== "undefined") {
+    try { emailjs.init(EMAIL_CONFIG.publicKey); } catch (e) { console.warn("emailjs.init failed:", e); }
+  }
 </script>
 </body>
 </html>
