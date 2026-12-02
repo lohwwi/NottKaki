@@ -141,8 +141,14 @@
       <label for="h-venue">Venue Name</label>
       <input id="h-venue" type="text" placeholder="e.g. UNM Sports Complex" />
 
-      <label for="h-datetime">Date &amp; Time</label>
-      <input id="h-datetime" type="datetime-local" />
+      <label for="h-date">Date</label>
+      <input id="h-date" type="date" />
+
+      <label for="h-start">Start Time</label>
+      <input id="h-start" type="time" />
+
+      <label for="h-end">End Time</label>
+      <input id="h-end" type="time" />
 
       <label for="h-needed">Players Needed</label>
       <input id="h-needed" type="number" min="1" placeholder="e.g. 4" />
@@ -154,6 +160,12 @@
         <option>Pro</option>
       </select>
       <div class="helper">Beginner = casual &amp; just for fun · Intermediate = regular player · Pro = competitive / experienced</div>
+
+      <label for="h-hostname">Host Name</label>
+      <input id="h-hostname" type="text" placeholder="e.g. Loh Wei" />
+
+      <label for="h-description">Game Description / Notes <span style="font-weight:400;color:var(--muted);">(optional)</span></label>
+      <textarea id="h-description" rows="3" placeholder="e.g. Bring own racket, court fee split equally" style="width:100%;padding:11px 12px;border:1px solid var(--border);border-radius:10px;font-size:1rem;font-family:inherit;"></textarea>
 
       <label for="h-whatsapp">Host WhatsApp Number</label>
       <input id="h-whatsapp" type="tel" inputmode="numeric" placeholder="e.g. 60123456789" />
@@ -231,7 +243,7 @@
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
   import { getAnalytics } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-analytics.js";
   import {
-    getFirestore, collection, addDoc, onSnapshot, doc, updateDoc, serverTimestamp, query, orderBy
+    getFirestore, collection, addDoc, onSnapshot, doc, updateDoc, deleteDoc, serverTimestamp, query, orderBy
   } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
   const firebaseConfig = {
@@ -285,41 +297,66 @@
   window.showToast = showToast;
 
   // ---- Create game ----
+  let creatingGame = false;
   async function createGame() {
+    if (creatingGame) return;
     const err = document.getElementById("host-error");
     err.style.display = "none";
     const sport = document.getElementById("h-sport").value;
     const venue = document.getElementById("h-venue").value.trim();
-    const datetime = document.getElementById("h-datetime").value;
+    const date = document.getElementById("h-date").value;
+    const start = document.getElementById("h-start").value;
+    const end = document.getElementById("h-end").value;
     const needed = parseInt(document.getElementById("h-needed").value, 10);
     const skill = document.getElementById("h-skill").value;
+    const hostName = document.getElementById("h-hostname").value.trim();
+    const description = document.getElementById("h-description").value.trim();
     const whatsapp = document.getElementById("h-whatsapp").value.trim();
     const pin = document.getElementById("h-pin").value.trim();
 
     const fail = (msg) => { err.textContent = msg; err.style.display = "block"; };
 
     if (!venue) return fail("Please enter a venue name.");
-    if (!datetime) return fail("Please pick a date & time.");
+    if (!date) return fail("Please pick a date.");
+    if (!start) return fail("Please pick a start time.");
+    if (!end) return fail("Please pick an end time.");
+    if (end <= start) return fail("End Time must be after Start Time.");
     if (!needed || needed < 1) return fail("Players needed must be at least 1.");
+    if (!hostName) return fail("Please enter a host name.");
     if (!/^\d{10,15}$/.test(whatsapp)) return fail("WhatsApp number must be digits, e.g. 60123456789.");
     if (!/^\d{4}$/.test(pin)) return fail("PIN must be exactly 4 digits.");
 
+    const createBtn = document.querySelector("#section-host .btn");
+    creatingGame = true;
+    createBtn.disabled = true;
+    createBtn.dataset.originalText = createBtn.textContent;
+    createBtn.textContent = "Creating...";
+
     try {
       await addDoc(collection(db, "games"), {
-        sport, venue, datetime, playersNeeded: needed, skillLevel: skill,
-        hostWhatsapp: whatsapp, hostPin: pin,
+        sport, venue, date, startTime: start, endTime: end,
+        playersNeeded: needed, skillLevel: skill,
+        hostName, description, hostWhatsapp: whatsapp, hostPin: pin,
         joinRequests: [],
         createdAt: serverTimestamp()
       });
       document.getElementById("h-venue").value = "";
-      document.getElementById("h-datetime").value = "";
+      document.getElementById("h-date").value = "";
+      document.getElementById("h-start").value = "";
+      document.getElementById("h-end").value = "";
       document.getElementById("h-needed").value = "";
+      document.getElementById("h-hostname").value = "";
+      document.getElementById("h-description").value = "";
       document.getElementById("h-whatsapp").value = "";
       document.getElementById("h-pin").value = "";
       showToast("Game created! Players can now request to join.");
       switchTab("browse");
     } catch (e) {
       fail("Could not create game: " + e.message);
+    } finally {
+      creatingGame = false;
+      createBtn.disabled = false;
+      createBtn.textContent = createBtn.dataset.originalText || "Create Game";
     }
   }
   window.createGame = createGame;
@@ -329,11 +366,28 @@
     return (game.joinRequests || []).filter(r => r.status === "approved").length;
   }
 
-  function formatDateTime(value) {
-    if (!value) return "";
-    const d = new Date(value);
-    if (isNaN(d)) return value;
-    return d.toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+  function formatTimeWindow(date, start, end) {
+    if (!date) return "";
+    const d = new Date(date + "T00:00:00");
+    if (isNaN(d)) return `${date} ${start || ""}`;
+    const dateStr = d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+    const fmt = (t) => {
+      if (!t) return "";
+      const [h, m] = t.split(":").map(Number);
+      const suffix = h >= 12 ? "PM" : "AM";
+      const h12 = h % 12 === 0 ? 12 : h % 12;
+      return `${h12}:${String(m).padStart(2, "0")} ${suffix}`;
+    };
+    let windowStr = fmt(start);
+    if (end) windowStr += ` – ${fmt(end)}`;
+    let durationStr = "";
+    if (start && end) {
+      const [sh, sm] = start.split(":").map(Number);
+      const [eh, em] = end.split(":").map(Number);
+      const mins = (eh * 60 + em) - (sh * 60 + sm);
+      if (mins > 0) durationStr = ` (${Math.floor(mins / 60) ? Math.floor(mins / 60) + " hrs" : ""}${Math.floor(mins / 60) && mins % 60 ? " " : ""}${mins % 60 ? mins % 60 + " min" : ""})`;
+    }
+    return `${dateStr} · ${windowStr}${durationStr}`;
   }
 
   function renderGames() {
@@ -360,7 +414,9 @@
         </div>
         <div class="game-meta">
           📍 ${escapeHtml(g.venue || "")}<br>
-          🕒 ${escapeHtml(formatDateTime(g.datetime))}
+          🕒 ${escapeHtml(formatTimeWindow(g.date, g.startTime, g.endTime))}<br>
+          👤 Host: ${escapeHtml(g.hostName || "Anonymous")} · <a href="https://wa.me/${escapeHtml(g.hostWhatsapp || "")}" target="_blank" style="color:var(--primary-dark);font-weight:600;">WhatsApp: ${escapeHtml(g.hostWhatsapp || "")}</a>
+          ${g.description ? `<br>📝 ${escapeHtml(g.description)}` : ""}
         </div>
         <div class="player-count">👥 ${approved} approved / ${g.playersNeeded ?? "?"} players needed</div>
         <div class="game-actions">
@@ -457,7 +513,8 @@
       return;
     }
 
-    panel.innerHTML = requests.map((r, i) => `
+    panel.innerHTML = `<button class="btn danger" onclick="deleteGame()">Delete Game</button>` +
+      (requests.length === 0 ? '<p class="empty">No join requests yet.</p>' : requests.map((r, i) => `
       <div class="request-row">
         <div class="request-info">
           <strong>${escapeHtml(r.nickname)}</strong> <span class="status-tag status-${r.status}">${escapeHtml(r.status)}</span>
@@ -468,9 +525,23 @@
           <button class="btn small danger" onclick="setRequestStatus(${i}, 'rejected')">Reject</button>` : ""}
         ${r.status === "approved" ? `<a class="btn small wa-btn" style="text-decoration:none;text-align:center;" target="_blank" href="https://wa.me/${escapeHtml(r.whatsapp)}">WhatsApp Player</a>` : ""}
       </div>
-    `).join("");
+    `).join(""));
   }
   window.renderManagePanel = renderManagePanel;
+
+  window.deleteGame = async function () {
+    if (!pinVerified) return;
+    const game = games.find(g => g.id === currentManageGameId);
+    if (!game) return;
+    if (!confirm(`Delete this ${game.sport || ""} game at ${game.venue || ""}? This cannot be undone.`)) return;
+    try {
+      await deleteDoc(doc(db, "games", currentManageGameId));
+      closeModal("manage-modal");
+      showToast("Game deleted. 🗑️");
+    } catch (e) {
+      showToast("Delete failed: " + e.message);
+    }
+  };
 
   window.setRequestStatus = async function (index, status) {
     const game = games.find(g => g.id === currentManageGameId);
