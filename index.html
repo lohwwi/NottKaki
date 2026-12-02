@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>NottKaki — Find Your Game</title>
+<style>
+  :root {
+    --primary: #16a34a;
+    --primary-dark: #15803d;
+    --accent: #f59e0b;
+    --danger: #dc2626;
+    --bg: #f4f7f5;
+    --card: #ffffff;
+    --text: #1f2937;
+    --muted: #6b7280;
+    --border: #e5e7eb;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+  header {
+    background: linear-gradient(135deg, var(--primary-dark), var(--primary));
+    color: #fff;
+    padding: 20px 16px;
+    text-align: center;
+  }
+  header h1 { font-size: 1.6rem; letter-spacing: 0.5px; }
+  header p { opacity: 0.9; font-size: 0.9rem; margin-top: 4px; }
+  main { max-width: 760px; margin: 0 auto; padding: 16px; }
+  .tabs { display: flex; gap: 8px; margin: 16px 0; }
+  .tabs button {
+    flex: 1; padding: 12px; border: none; border-radius: var(--radius);
+    background: var(--card); font-weight: 600; font-size: 1rem; cursor: pointer;
+    color: var(--muted); box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+  }
+  .tabs button.active { background: var(--primary); color: #fff; }
+  .card {
+    background: var(--card); border-radius: var(--radius);
+    padding: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); margin-bottom: 16px;
+  }
+  label { display: block; font-weight: 600; font-size: 0.85rem; margin: 12px 0 4px; }
+  input, select {
+    width: 100%; padding: 11px 12px; border: 1px solid var(--border);
+    border-radius: 10px; font-size: 1rem; background: #fff; color: var(--text);
+  }
+  input:focus, select:focus { outline: 2px solid var(--primary); border-color: var(--primary); }
+  .helper {
+    font-size: 0.78rem; color: var(--muted); background: #f0fdf4;
+    border: 1px solid #bbf7d0; border-radius: 8px; padding: 8px 10px; margin-top: 4px;
+  }
+  .btn {
+    display: inline-block; width: 100%; padding: 13px; border: none; border-radius: 10px;
+    background: var(--primary); color: #fff; font-size: 1rem; font-weight: 700;
+    cursor: pointer; margin-top: 16px;
+  }
+  .btn:disabled { opacity: 0.6; }
+  .btn.secondary { background: #fff; color: var(--primary); border: 1px solid var(--primary); }
+  .btn.danger { background: var(--danger); }
+  .btn.small { width: auto; padding: 8px 12px; font-size: 0.85rem; margin-top: 0; }
+  .filters { display: flex; gap: 8px; margin-bottom: 12px; }
+  .filters select { flex: 1; }
+  .game-card { border-left: 5px solid var(--primary); }
+  .game-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; flex-wrap: wrap; }
+  .game-sport { font-size: 1.15rem; font-weight: 800; }
+  .badge {
+    display: inline-block; padding: 3px 10px; border-radius: 999px;
+    font-size: 0.75rem; font-weight: 700; color: #fff;
+  }
+  .badge.beginner { background: #16a34a; }
+  .badge.intermediate { background: #f59e0b; }
+  .badge.pro { background: #dc2626; }
+  .game-meta { color: var(--muted); font-size: 0.9rem; margin-top: 8px; line-height: 1.5; }
+  .player-count { font-weight: 700; color: var(--primary-dark); margin-top: 8px; }
+  .game-actions { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+  .game-actions .btn { flex: 1; margin-top: 0; min-width: 130px; }
+  .empty { text-align: center; color: var(--muted); padding: 32px 0; }
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.5);
+    display: none; align-items: center; justify-content: center; padding: 16px; z-index: 100;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    background: var(--card); border-radius: var(--radius); padding: 24px;
+    width: 100%; max-width: 420px; max-height: 90vh; overflow-y: auto;
+  }
+  .modal h2 { font-size: 1.2rem; margin-bottom: 4px; }
+  .modal .sub { color: var(--muted); font-size: 0.85rem; margin-bottom: 8px; }
+  .request-row {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    border: 1px solid var(--border); border-radius: 10px; padding: 10px; margin-top: 10px;
+  }
+  .request-info { flex: 1; min-width: 140px; }
+  .request-info strong { display: block; }
+  .request-info span { font-size: 0.8rem; color: var(--muted); }
+  .request-row .btn.small { margin-top: 4px; }
+  .status-tag { font-size: 0.75rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; }
+  .status-pending { background: #fef3c7; color: #92400e; }
+  .status-approved { background: #dcfce7; color: #166534; }
+  .status-rejected { background: #fee2e2; color: #991b1b; }
+  .wa-btn { background: #25d366 !important; }
+  .error-msg { color: var(--danger); font-size: 0.85rem; margin-top: 8px; display: none; }
+  .toast {
+    position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+    background: var(--text); color: #fff; padding: 12px 20px; border-radius: 10px;
+    font-size: 0.9rem; display: none; z-index: 200; max-width: 90vw;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🏸 NottKaki</h1>
+  <p>Find your game kaki near you. Jom main! (Let's play!)</p>
+</header>
+
+<main>
+  <div class="tabs">
+    <button id="tab-host" class="active" onclick="switchTab('host')">Host a Game</button>
+    <button id="tab-browse" onclick="switchTab('browse')">Browse Games</button>
+  </div>
+
+  <!-- Host a Game -->
+  <section id="section-host">
+    <div class="card">
+      <h2 style="margin-bottom:8px;">Host a Game</h2>
+      <label for="h-sport">Sport</label>
+      <select id="h-sport">
+        <option>Badminton</option>
+        <option>Futsal</option>
+        <option>Basketball</option>
+        <option>Tennis</option>
+        <option>Pickleball</option>
+      </select>
+
+      <label for="h-venue">Venue Name</label>
+      <input id="h-venue" type="text" placeholder="e.g. UNM Sports Complex" />
+
+      <label for="h-datetime">Date &amp; Time</label>
+      <input id="h-datetime" type="datetime-local" />
+
+      <label for="h-needed">Players Needed</label>
+      <input id="h-needed" type="number" min="1" placeholder="e.g. 4" />
+
+      <label for="h-skill">Skill Level</label>
+      <select id="h-skill">
+        <option>Beginner</option>
+        <option>Intermediate</option>
+        <option>Pro</option>
+      </select>
+      <div class="helper">Beginner = casual &amp; just for fun · Intermediate = regular player · Pro = competitive / experienced</div>
+
+      <label for="h-whatsapp">Host WhatsApp Number</label>
+      <input id="h-whatsapp" type="tel" inputmode="numeric" placeholder="e.g. 60123456789" />
+
+      <label for="h-pin">4-digit Host PIN</label>
+      <input id="h-pin" type="password" inputmode="numeric" maxlength="4" placeholder="e.g. 1234" />
+
+      <button class="btn" onclick="createGame()">Create Game</button>
+      <p class="error-msg" id="host-error"></p>
+    </div>
+  </section>
+
+  <!-- Browse Games -->
+  <section id="section-browse" style="display:none;">
+    <div class="filters">
+      <select id="f-sport" onchange="renderGames()">
+        <option value="">All Sports</option>
+        <option>Badminton</option>
+        <option>Futsal</option>
+        <option>Basketball</option>
+        <option>Tennis</option>
+        <option>Pickleball</option>
+      </select>
+      <select id="f-skill" onchange="renderGames()">
+        <option value="">All Skill Levels</option>
+        <option>Beginner</option>
+        <option>Intermediate</option>
+        <option>Pro</option>
+      </select>
+    </div>
+    <div id="games-list"></div>
+  </section>
+</main>
+
+<!-- Request to Join Modal -->
+<div class="modal-backdrop" id="join-modal">
+  <div class="modal">
+    <h2>Request to Join</h2>
+    <p class="sub" id="join-game-label"></p>
+    <label for="j-nick">Nickname</label>
+    <input id="j-nick" type="text" placeholder="e.g. Zul" />
+    <label for="j-skill">Your Skill Level</label>
+    <select id="j-skill">
+      <option>Beginner</option>
+      <option>Intermediate</option>
+      <option>Pro</option>
+    </select>
+    <label for="j-whatsapp">Your WhatsApp Number</label>
+    <input id="j-whatsapp" type="tel" inputmode="numeric" placeholder="e.g. 60123456789" />
+    <button class="btn" onclick="submitJoinRequest()">Send Request</button>
+    <button class="btn secondary" onclick="closeModal('join-modal')">Cancel</button>
+    <p class="error-msg" id="join-error"></p>
+  </div>
+</div>
+
+<!-- Host Manage Modal -->
+<div class="modal-backdrop" id="manage-modal">
+  <div class="modal">
+    <h2>Host Manage</h2>
+    <p class="sub" id="manage-game-label"></p>
+    <div id="pin-section">
+      <label for="m-pin">Enter your 4-digit Host PIN</label>
+      <input id="m-pin" type="password" inputmode="numeric" maxlength="4" placeholder="••••" />
+      <button class="btn" onclick="checkPin()">Unlock Panel</button>
+      <p class="error-msg" id="manage-error"></p>
+    </div>
+    <div id="manage-panel" style="display:none;"></div>
+    <button class="btn secondary" onclick="closeModal('manage-modal')">Close</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+  import { getAnalytics } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-analytics.js";
+  import {
+    getFirestore, collection, addDoc, onSnapshot, doc, updateDoc, serverTimestamp, query, orderBy
+  } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyADxec3jKYBoigugWO4DQT97n6mcfHXos8",
+    authDomain: "ilmu-hackathon-257c6.firebaseapp.com",
+    projectId: "ilmu-hackathon-257c6",
+    storageBucket: "ilmu-hackathon-257c6.firebasestorage.app",
+    messagingSenderId: "590795402136",
+    appId: "1:590795402136:web:cc57c9a46e56fddf80d9ed",
+    measurementId: "G-0WCZKH51JL"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  try { getAnalytics(app); } catch (e) { /* analytics unavailable (e.g. offline) */ }
+  const db = getFirestore(app);
+
+  // ---- Global state ----
+  let games = [];
+  let currentJoinGameId = null;
+  let currentManageGameId = null;
+  let pinVerified = false;
+
+  // ---- Live games feed ----
+  const gamesQuery = query(collection(db, "games"), orderBy("createdAt", "desc"));
+  onSnapshot(gamesQuery, (snap) => {
+    games = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    renderGames();
+  }, (err) => {
+    document.getElementById("games-list").innerHTML =
+      '<p class="empty">Could not load games. Check your connection or Firestore rules.</p>';
+  });
+
+  // ---- Tabs ----
+  function switchTab(tab) {
+    document.getElementById("section-host").style.display = tab === "host" ? "" : "none";
+    document.getElementById("section-browse").style.display = tab === "browse" ? "" : "none";
+    document.getElementById("tab-host").classList.toggle("active", tab === "host");
+    document.getElementById("tab-browse").classList.toggle("active", tab === "browse");
+  }
+  window.switchTab = switchTab;
+
+  // ---- Toast ----
+  let toastTimer;
+  function showToast(msg) {
+    const t = document.getElementById("toast");
+    t.textContent = msg;
+    t.style.display = "block";
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.style.display = "none", 3500);
+  }
+  window.showToast = showToast;
+
+  // ---- Create game ----
+  async function createGame() {
+    const err = document.getElementById("host-error");
+    err.style.display = "none";
+    const sport = document.getElementById("h-sport").value;
+    const venue = document.getElementById("h-venue").value.trim();
+    const datetime = document.getElementById("h-datetime").value;
+    const needed = parseInt(document.getElementById("h-needed").value, 10);
+    const skill = document.getElementById("h-skill").value;
+    const whatsapp = document.getElementById("h-whatsapp").value.trim();
+    const pin = document.getElementById("h-pin").value.trim();
+
+    const fail = (msg) => { err.textContent = msg; err.style.display = "block"; };
+
+    if (!venue) return fail("Please enter a venue name.");
+    if (!datetime) return fail("Please pick a date & time.");
+    if (!needed || needed < 1) return fail("Players needed must be at least 1.");
+    if (!/^\d{10,15}$/.test(whatsapp)) return fail("WhatsApp number must be digits, e.g. 60123456789.");
+    if (!/^\d{4}$/.test(pin)) return fail("PIN must be exactly 4 digits.");
+
+    try {
+      await addDoc(collection(db, "games"), {
+        sport, venue, datetime, playersNeeded: needed, skillLevel: skill,
+        hostWhatsapp: whatsapp, hostPin: pin,
+        joinRequests: [],
+        createdAt: serverTimestamp()
+      });
+      document.getElementById("h-venue").value = "";
+      document.getElementById("h-datetime").value = "";
+      document.getElementById("h-needed").value = "";
+      document.getElementById("h-whatsapp").value = "";
+      document.getElementById("h-pin").value = "";
+      showToast("Game created! Players can now request to join.");
+      switchTab("browse");
+    } catch (e) {
+      fail("Could not create game: " + e.message);
+    }
+  }
+  window.createGame = createGame;
+
+  // ---- Render feed ----
+  function approvedCount(game) {
+    return (game.joinRequests || []).filter(r => r.status === "approved").length;
+  }
+
+  function formatDateTime(value) {
+    if (!value) return "";
+    const d = new Date(value);
+    if (isNaN(d)) return value;
+    return d.toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+  }
+
+  function renderGames() {
+    const fSport = document.getElementById("f-sport").value;
+    const fSkill = document.getElementById("f-skill").value;
+    const list = document.getElementById("games-list");
+    const filtered = games.filter(g =>
+      (!fSport || g.sport === fSport) && (!fSkill || g.skillLevel === fSkill)
+    );
+
+    if (filtered.length === 0) {
+      list.innerHTML = '<p class="empty">No games found. Host one to get things started! 🏀</p>';
+      return;
+    }
+
+    list.innerHTML = filtered.map(g => {
+      const approved = approvedCount(g);
+      const badgeClass = (g.skillLevel || "").toLowerCase();
+      return `
+      <div class="card game-card">
+        <div class="game-top">
+          <span class="game-sport">${escapeHtml(g.sport || "")}</span>
+          <span class="badge ${badgeClass}">${escapeHtml(g.skillLevel || "")}</span>
+        </div>
+        <div class="game-meta">
+          📍 ${escapeHtml(g.venue || "")}<br>
+          🕒 ${escapeHtml(formatDateTime(g.datetime))}
+        </div>
+        <div class="player-count">👥 ${approved} approved / ${g.playersNeeded ?? "?"} players needed</div>
+        <div class="game-actions">
+          <button class="btn small" onclick="openJoinModal('${g.id}', \`${escapeHtml(g.sport || "")} @ ${escapeHtml(g.venue || "")}\`)">Request to Join</button>
+          <button class="btn small secondary" onclick="openManageModal('${g.id}', \`${escapeHtml(g.sport || "")} @ ${escapeHtml(g.venue || "")}\`)">Host Manage</button>
+        </div>
+      </div>`;
+    }).join("");
+  }
+
+  function escapeHtml(str) {
+    return String(str).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  }
+
+  // ---- Join request modal ----
+  window.openJoinModal = function (id, label) {
+    currentJoinGameId = id;
+    document.getElementById("join-game-label").textContent = label;
+    document.getElementById("join-error").style.display = "none";
+    document.getElementById("join-modal").classList.add("open");
+  };
+
+  async function submitJoinRequest() {
+    const err = document.getElementById("join-error");
+    err.style.display = "none";
+    const nick = document.getElementById("j-nick").value.trim();
+    const skill = document.getElementById("j-skill").value;
+    const whatsapp = document.getElementById("j-whatsapp").value.trim();
+    const fail = (msg) => { err.textContent = msg; err.style.display = "block"; };
+
+    if (!nick) return fail("Please enter a nickname.");
+    if (!/^\d{10,15}$/.test(whatsapp)) return fail("WhatsApp number must be digits, e.g. 60123456789.");
+
+    const game = games.find(g => g.id === currentJoinGameId);
+    if (!game) return fail("Game not found. Please refresh.");
+    const requests = game.joinRequests || [];
+    if (requests.some(r => r.whatsapp === whatsapp)) {
+      return fail("You have already requested to join this game.");
+    }
+
+    try {
+      const ref = doc(db, "games", currentJoinGameId);
+      await updateDoc(ref, {
+        joinRequests: [...requests, { nickname: nick, skillLevel: skill, whatsapp, status: "pending" }]
+      });
+      closeModal("join-modal");
+      document.getElementById("j-nick").value = "";
+      document.getElementById("j-whatsapp").value = "";
+      showToast("Request sent! The host will review it soon. 🤝");
+    } catch (e) {
+      fail("Could not send request: " + e.message);
+    }
+  }
+  window.submitJoinRequest = submitJoinRequest;
+
+  // ---- Host manage modal ----
+  window.openManageModal = function (id, label) {
+    currentManageGameId = id;
+    pinVerified = false;
+    document.getElementById("manage-game-label").textContent = label;
+    document.getElementById("manage-error").style.display = "none";
+    document.getElementById("pin-section").style.display = "";
+    document.getElementById("manage-panel").style.display = "none";
+    document.getElementById("m-pin").value = "";
+    document.getElementById("manage-modal").classList.add("open");
+  };
+
+  function checkPin() {
+    const err = document.getElementById("manage-error");
+    err.style.display = "none";
+    const pin = document.getElementById("m-pin").value.trim();
+    const game = games.find(g => g.id === currentManageGameId);
+    if (!game) { err.textContent = "Game not found."; err.style.display = "block"; return; }
+    if (pin !== game.hostPin) {
+      err.textContent = "Incorrect PIN. Please try again.";
+      err.style.display = "block";
+      return;
+    }
+    pinVerified = true;
+    document.getElementById("pin-section").style.display = "none";
+    document.getElementById("manage-panel").style.display = "";
+    renderManagePanel();
+  }
+  window.checkPin = checkPin;
+
+  function renderManagePanel() {
+    const game = games.find(g => g.id === currentManageGameId);
+    if (!game) return;
+    const requests = game.joinRequests || [];
+    const panel = document.getElementById("manage-panel");
+
+    if (requests.length === 0) {
+      panel.innerHTML = '<p class="empty">No join requests yet.</p>';
+      return;
+    }
+
+    panel.innerHTML = requests.map((r, i) => `
+      <div class="request-row">
+        <div class="request-info">
+          <strong>${escapeHtml(r.nickname)}</strong> <span class="status-tag status-${r.status}">${escapeHtml(r.status)}</span>
+          <span>Skill: ${escapeHtml(r.skillLevel)} · ${escapeHtml(r.whatsapp)}</span>
+        </div>
+        ${r.status === "pending" ? `
+          <button class="btn small" onclick="setRequestStatus(${i}, 'approved')">Approve</button>
+          <button class="btn small danger" onclick="setRequestStatus(${i}, 'rejected')">Reject</button>` : ""}
+        ${r.status === "approved" ? `<a class="btn small wa-btn" style="text-decoration:none;text-align:center;" target="_blank" href="https://wa.me/${escapeHtml(r.whatsapp)}">WhatsApp Player</a>` : ""}
+      </div>
+    `).join("");
+  }
+  window.renderManagePanel = renderManagePanel;
+
+  window.setRequestStatus = async function (index, status) {
+    const game = games.find(g => g.id === currentManageGameId);
+    if (!game || !pinVerified) return;
+    const requests = [...(game.joinRequests || [])];
+    if (!requests[index]) return;
+    requests[index] = { ...requests[index], status };
+    try {
+      await updateDoc(doc(db, "games", currentManageGameId), { joinRequests: requests });
+      renderManagePanel();
+      showToast(status === "approved" ? "Player approved! 🎉" : "Request rejected.");
+    } catch (e) {
+      showToast("Update failed: " + e.message);
+    }
+  };
+
+  // ---- Modal helpers ----
+  function closeModal(id) {
+    document.getElementById(id).classList.remove("open");
+  }
+  window.closeModal = closeModal;
+
+  // Close modals when tapping the backdrop
+  document.querySelectorAll(".modal-backdrop").forEach(bd => {
+    bd.addEventListener("click", (e) => { if (e.target === bd) bd.classList.remove("open"); });
+  });
+</script>
+</body>
+</html>
