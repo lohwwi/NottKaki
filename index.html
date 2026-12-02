@@ -282,6 +282,21 @@
   </div>
 </div>
 
+<!-- Check Status / Withdraw Modal -->
+<div class="modal-backdrop" id="withdraw-modal">
+  <div class="modal">
+    <h2>Check Status / Withdraw</h2>
+    <p class="sub" id="withdraw-game-label"></p>
+    <p style="font-size:0.85rem;color:var(--muted);margin-bottom:8px;">Enter the WhatsApp number or Email you used to sign up to check your request status.</p>
+    <label for="w-contact">Your WhatsApp Number or Email</label>
+    <input id="w-contact" type="text" placeholder="e.g. 60123456789 or you@email.com" />
+    <button class="btn" onclick="checkRequestStatus()">Check Status</button>
+    <button class="btn secondary" onclick="closeModal('withdraw-modal')">Cancel</button>
+    <p class="error-msg" id="withdraw-error"></p>
+    <div id="status-result"></div>
+  </div>
+</div>
+
 <!-- Host Manage Modal -->
 <div class="modal-backdrop" id="manage-modal">
   <div class="modal">
@@ -337,8 +352,8 @@
     enabled: true, // set to false to disable email notifications
     publicKey: "AlsS_ARLv2tlyzjTY",
     serviceId: "service_2l1bhke",
-    joinTemplateId: "template_c60izrr",
-    approvalTemplateId: "template_7gudea6"
+    hostJoinTemplateId: "template_c60izrr",       // sent TO THE HOST when someone requests to join
+    playerUniversalTemplateId: "template_7gudea6" // one universal template for ALL player notifications
   };
 
   // ---- Global state ----
@@ -500,18 +515,160 @@
     }
   }
 
+  // Game summary fields shared by every notification payload
+  function gameNotifyFields(game) {
+    const title = `${sportDisplay(game)} @ ${game.venue || ""}`;
+    const dateObj = game.date ? new Date(game.date + "T00:00:00") : null;
+    const gameDate = dateObj && !isNaN(dateObj)
+      ? dateObj.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long", year: "numeric" })
+      : (game.date || "");
+    return {
+      game_title: title,
+      game_date: gameDate,
+      game_time: formatTimeWindow(game.date, game.startTime, game.endTime) || "",
+      game_venue: game.venue || "",
+      game_price: priceLabel(game.pricePerPerson),
+      host_name: game.hostName || "",
+      host_whatsapp: game.hostWhatsapp || "",
+      host_email: game.hostEmail || ""
+    };
+  }
+
+  // Build and send a player notification via the universal template
+  async function sendPlayerNotification(game, toEmail, toName, subject, messageBody, nextStep, replyTo) {
+    const f = gameNotifyFields(game);
+    await sendEmailNotification(EMAIL_CONFIG.playerUniversalTemplateId, {
+      to_email: toEmail,
+      to_name: toName || "",
+      subject,
+      message_body: messageBody,
+      game_title: f.game_title,
+      game_date: f.game_date,
+      game_time: f.game_time,
+      game_venue: f.game_venue,
+      game_price: f.game_price,
+      host_name: f.host_name,
+      host_whatsapp: f.host_whatsapp,
+      host_email: f.host_email,
+      next_step: nextStep || "",
+      reply_to: replyTo || f.host_email || ""
+    });
+  }
+
+  // 1) Host join request — structured fields via hostJoinTemplateId
   const sendJoinRequestEmail = (game, player) =>
-    sendEmailNotification(EMAIL_CONFIG.joinTemplateId, {
-      to_email: game.hostEmail, host_name: game.hostName,
-      player_name: player.nickname, player_whatsapp: player.whatsapp,
-      game: `${sportDisplay(game)} @ ${game.venue}`
-    });
-  const sendApprovalEmail = (game, player) =>
-    sendEmailNotification(EMAIL_CONFIG.approvalTemplateId, {
-      to_email: player.email, player_name: player.nickname,
-      game: `${sportDisplay(game)} @ ${game.venue}`, when: formatTimeWindow(game.date, game.startTime, game.endTime),
-      host_contact: game.hostWhatsapp
-    });
+    sendEmailNotification(EMAIL_CONFIG.hostJoinTemplateId, (() => {
+      const f = gameNotifyFields(game);
+      return {
+        to_email: game.hostEmail,
+        host_name: game.hostName,
+        player_name: player.nickname,
+        player_whatsapp: player.whatsapp,
+        player_email: player.email,
+        game_title: f.game_title,
+        game_date: f.game_date,
+        game_time: f.game_time,
+        game_venue: f.game_venue
+      };
+    })());
+
+  // Roster summary used by broadcasts
+  function rosterSummary(game) {
+    const roster = (game.joinRequests || []).filter(r => r.status === "approved");
+    const names = roster.map((r, i) => `${i + 1}. ${r.nickname || "Player"}`).join("\n");
+    return {
+      count: roster.length,
+      names,
+      cap: playersNeededLabel(game)
+    };
+  }
+
+  // 2) Request Approved
+  const sendApprovedEmail = (game, player) => {
+    const groupNote = game.whatsappGroupLink
+      ? `Join the official game WhatsApp group here: ${game.whatsappGroupLink}. Otherwise, please save the host's WhatsApp number above and arrive 10–15 minutes early at the venue.`
+      : `Please save the host's WhatsApp number above and arrive 10–15 minutes early at the venue.`;
+    return sendPlayerNotification(
+      game, player.email, player.nickname,
+      `NottKaki: Spot Confirmed! You are approved for ${sportDisplay(game)} @ ${game.venue || ""}`,
+      `Great news! The host (${game.hostName || ""}) has reviewed and approved your request to join ${sportDisplay(game)} @ ${game.venue || ""}. Your spot on the confirmed player roster is now locked in.`,
+      groupNote
+    );
+  };
+
+  // 3) Namelist Updated broadcast to previously approved players (excluding the new one)
+  const sendNamelistUpdatedEmails = (game, newPlayer) => {
+    const prev = (game.joinRequests || []).filter(r => r.status === "approved" && r !== newPlayer);
+    const s = rosterSummary(game);
+    const title = `${sportDisplay(game)} @ ${game.venue || ""}`;
+    return Promise.all(prev.map(p =>
+      sendPlayerNotification(
+        game, p.email, p.nickname,
+        `NottKaki: Namelist Updated! New member joined ${title}`,
+        `Good news! The roster for ${title} has just been updated—${newPlayer.nickname || "a new player"} has joined the confirmed player list! Current confirmed count: ${s.count}/${s.cap}.\n\nUpdated Confirmed Namelist:\n${s.names}`,
+        `Get ready for the game! You can view the full live roster anytime on NottKaki or coordinate with the group via WhatsApp.`
+      )
+    ));
+  };
+
+  // 4) Request Rejected
+  const sendRejectedEmail = (game, player) =>
+    sendPlayerNotification(
+      game, player.email, player.nickname,
+      `NottKaki: Update regarding your join request for ${sportDisplay(game)} @ ${game.venue || ""}`,
+      `Thank you for your interest in joining ${sportDisplay(game)} @ ${game.venue || ""}. Unfortunately, the host (${game.hostName || ""}) was unable to approve your request for this session—either the player slots have already filled up or the host adjusted the roster requirements.`,
+      `No further action is needed for this game. Visit NottKaki anytime to browse other open sessions happening near you and request to join another game!`
+    );
+
+  // 5) Removed from Confirmed Namelist
+  const sendRemovedEmail = (game, player) =>
+    sendPlayerNotification(
+      game, player.email, player.nickname,
+      `NottKaki: Important Roster Update — Removed from ${sportDisplay(game)} @ ${game.venue || ""}`,
+      `Please be informed that the host (${game.hostName || ""}) has updated the confirmed roster and removed your name from ${sportDisplay(game)} @ ${game.venue || ""}. Your spot is no longer reserved for this session.`,
+      `If you believe this removal was made in error or would like more details, please contact the host directly via WhatsApp (+${game.hostWhatsapp || ""}) or reply to this email.`
+    );
+
+  // 6) Event Details Updated — broadcast changed fields to all approved players
+  const sendDetailsUpdatedEmails = (game, changes) => {
+    const title = `${sportDisplay(game)} @ ${game.venue || ""}`;
+    const changeList = changes.map(c => `• ${c}`).join("\n");
+    const roster = (game.joinRequests || []).filter(r => r.status === "approved" && r.email);
+    return Promise.all(roster.map(p =>
+      sendPlayerNotification(
+        game, p.email, p.nickname,
+        `NottKaki: Important Schedule/Venue Update for ${title}`,
+        `The host (${game.hostName || ""}) has updated the details for ${title}. Specifically, the following changes were made:\n${changeList}\n\nPlease review the updated Game Summary below carefully.`,
+        `If the new time, date, or venue no longer works for your schedule, please message the host on WhatsApp (+${game.hostWhatsapp || ""}) as soon as possible so they can free up your spot for another player.`
+      )
+    ));
+  };
+
+  // 8) Join Request Withdrawn — to the host, reusing playerUniversalTemplateId
+  const sendWithdrawnEmail = (game, player) => {
+    const title = `${sportDisplay(game)} @ ${game.venue || ""}`;
+    return sendPlayerNotification(
+      game, game.hostEmail, game.hostName,
+      `NottKaki: Join request withdrawn for ${title}`,
+      `Please be informed that ${player.nickname || "a player"} (WhatsApp: +${player.whatsapp || ""}, Email: ${player.email || ""}) has withdrawn their pending join request for ${title}. Their request has been automatically removed from your pending queue.`,
+      `No further action is needed on your part. You can open Host Manage on NottKaki anytime to review your remaining pending requests and confirmed roster.`,
+      player.email || ""
+    );
+  };
+
+  // 7) Event Cancelled — to all approved players before deleting
+  const sendCancelledEmails = (game) => {
+    const title = `${sportDisplay(game)} @ ${game.venue || ""}`;
+    const roster = (game.joinRequests || []).filter(r => r.status === "approved" && r.email);
+    return Promise.all(roster.map(p =>
+      sendPlayerNotification(
+        game, p.email, p.nickname,
+        `NottKaki: Game Cancelled — ${title}`,
+        `We regret to inform you that the host (${game.hostName || ""}) has cancelled ${title} and removed the session from NottKaki. You do not need to attend this session.`,
+        `If you have already made any payment arrangements or have questions about the cancellation, please reach out directly to the host via WhatsApp (+${game.hostWhatsapp || ""}) or reply to this email.`
+      )
+    ));
+  };
 
   // ---- Create game ----
   let creatingGame = false;
@@ -648,8 +805,11 @@
         <div class="player-count">👥 ${approved} approved / ${escapeHtml(playersNeededLabel(g))} players needed</div>
         ${rosterHtml(g)}
         <div class="game-actions">
-          <button class="btn small" onclick="openJoinModal('${g.id}', \`${escapeHtml(g.sport || "")} @ ${escapeHtml(g.venue || "")}\`)">Request to Join</button>
-          <button class="btn small secondary" onclick="openManageModal('${g.id}', \`${escapeHtml(g.sport || "")} @ ${escapeHtml(g.venue || "")}\`)">Host Manage</button>
+          <button class="btn small" onclick="openJoinModal('${g.id}', \`${escapeHtml(sportDisplay(g))} @ ${escapeHtml(g.venue || "")}\`)">Request to Join</button>
+          <button class="btn small secondary" onclick="openManageModal('${g.id}', \`${escapeHtml(sportDisplay(g))} @ ${escapeHtml(g.venue || "")}\`)">Host Manage</button>
+        </div>
+        <div style="text-align:center;margin-top:6px;">
+          <a href="javascript:void(0)" onclick="openWithdrawModal('${g.id}')" style="font-size:0.8rem;color:var(--muted);text-decoration:underline;">Check Status / Withdraw</a>
         </div>
       </div>`;
     }).join("");
@@ -695,22 +855,43 @@
     const whatsapp = normalizeWhatsapp(whatsappRaw, jcc);
     if (!whatsapp) return fail("WhatsApp number invalid. For +60: enter e.g. 123456789 (10-19 + 7 digits or 11 + 8 digits, no leading 0). Other countries: 8–15 digits total.");
     if (!isValidEmail(email)) return fail("Please enter a valid email address.");
+    const emailNorm = email.toLowerCase();
 
     const game = games.find(g => g.id === currentJoinGameId);
     if (!game) return fail("Game not found. Please refresh.");
-    const requests = game.joinRequests || [];
-    if (requests.some(r => r.whatsapp === whatsapp)) {
-      return fail("You have already requested to join this game.");
+
+    // Block hosts from joining their own game (contact match on number or email)
+    const hostNum = normalizeWhatsapp(game.hostWhatsapp, "60") || game.hostWhatsapp || "";
+    if (whatsapp === hostNum || emailNorm === (game.hostEmail || "").toLowerCase()) {
+      return fail("You are the host of this game — you cannot join your own session.");
     }
 
-    const player = { nickname: nick, skillLevel: skill, whatsapp, email, status: "pending" };
+    // Block duplicates: active (pending/approved) entry with same number OR email.
+    // Re-applying is allowed only after a rejection, removal, or withdrawal.
+    const active = (game.joinRequests || []).some(r =>
+      (r.status === "pending" || r.status === "approved") &&
+      (r.whatsapp === whatsapp || (r.email || "").toLowerCase() === emailNorm)
+    );
+    const inApproved = (game.approvedPlayers || []).some(a =>
+      a.whatsapp === whatsapp || (a.email || "").toLowerCase() === emailNorm
+    );
+    if (active || inApproved) {
+      return fail("You have already requested to join or are already confirmed for this game.");
+    }
+
+    const requests = game.joinRequests || [];
+    const player = { nickname: nick, skillLevel: skill, whatsapp, email: emailNorm, status: "pending" };
 
     try {
       const ref = doc(db, "games", currentJoinGameId);
       await updateDoc(ref, {
         joinRequests: [...requests, player]
       });
-      await sendJoinRequestEmail(game, player); // notifies host (hook; no-op until provider configured)
+      await sendJoinRequestEmail(game, player); // notifies host
+      // Remember this player's contact so Check Status / Withdraw auto-fills next time
+      try {
+        localStorage.setItem("nottkaki_player_contact", JSON.stringify({ whatsapp, email: emailNorm }));
+      } catch (e) { /* storage unavailable — ignore */ }
       closeModal("join-modal");
       document.getElementById("j-nick").value = "";
       document.getElementById("j-whatsapp").value = "";
@@ -724,6 +905,129 @@
     }
   }
   window.submitJoinRequest = submitJoinRequest;
+
+  // ---- Check Status / Withdraw flow ----
+  function getPlayerContact() {
+    try {
+      return JSON.parse(localStorage.getItem("nottkaki_player_contact") || "null");
+    } catch (e) { return null; }
+  }
+
+  // Find the matching request entry by normalized WhatsApp digits or case-insensitive email
+  function findRequestEntry(game, contactRaw) {
+    let contactNum = null;
+    if (/\d/.test(contactRaw) && !contactRaw.includes("@")) {
+      contactNum = normalizeWhatsapp(contactRaw, "60") || normalizeWhatsapp(contactRaw, "other") || (/^\d{8,15}$/.test(contactRaw.replace(/\D/g, "")) ? contactRaw.replace(/\D/g, "") : null);
+    }
+    const contactEmail = contactRaw.includes("@") ? contactRaw.toLowerCase() : null;
+    const entry = (game.joinRequests || []).find(r =>
+      (contactNum && r.whatsapp === contactNum) ||
+      (contactEmail && (r.email || "").toLowerCase() === contactEmail)
+    );
+    return { entry, index: entry ? game.joinRequests.indexOf(entry) : -1, contactNum, contactEmail };
+  }
+
+  window.openWithdrawModal = function (id) {
+    currentJoinGameId = id;
+    const game = games.find(g => g.id === id);
+    document.getElementById("withdraw-game-label").textContent = game ? `${sportDisplay(game)} @ ${game.venue || ""}` : "";
+    document.getElementById("withdraw-error").style.display = "none";
+    document.getElementById("status-result").innerHTML = "";
+    // Auto-fill saved contact so the player doesn't re-type it on the same device
+    const saved = getPlayerContact();
+    if (saved && (saved.email || saved.whatsapp)) {
+      document.getElementById("w-contact").value = saved.email || saved.whatsapp;
+      // Auto-check immediately when we have saved details
+      checkRequestStatus();
+    } else {
+      document.getElementById("w-contact").value = "";
+    }
+    document.getElementById("withdraw-modal").classList.add("open");
+  };
+
+  window.checkRequestStatus = function () {
+    const err = document.getElementById("withdraw-error");
+    err.style.display = "none";
+    const resultBox = document.getElementById("status-result");
+    resultBox.innerHTML = "";
+    const contactRaw = document.getElementById("w-contact").value.trim();
+    if (!contactRaw) {
+      err.textContent = "Please enter the WhatsApp number or email you signed up with.";
+      err.style.display = "block";
+      return;
+    }
+    const game = games.find(g => g.id === currentJoinGameId);
+    if (!game) {
+      err.textContent = "Game not found. Please refresh.";
+      err.style.display = "block";
+      return;
+    }
+    const { entry, index } = findRequestEntry(game, contactRaw);
+    if (!entry) {
+      resultBox.innerHTML = `<div class="helper" style="background:#fef2f2;border-color:#fecaca;margin-top:10px;">No matching request was found for that contact. Please check the WhatsApp number or email you used to sign up.</div>`;
+      return;
+    }
+
+    if (entry.status === "pending") {
+      resultBox.innerHTML = `
+        <div style="margin-top:12px;">
+          <span class="status-tag status-pending">Pending Host Approval</span>
+          <p style="font-size:0.85rem;color:var(--muted);margin:8px 0;">Your request is waiting for the host (${escapeHtml(game.hostName || "host")}) to review.</p>
+          <button class="btn danger" onclick="withdrawPendingRequest(${index})">Withdraw Request</button>
+        </div>`;
+    } else if (entry.status === "approved") {
+      resultBox.innerHTML = `
+        <div style="margin-top:12px;">
+          <span class="status-tag status-approved">Confirmed</span>
+          <p style="font-size:0.85rem;color:var(--muted);margin:8px 0;">Your spot is locked in. See you at the game!</p>
+          ${game.whatsappGroupLink ? `<a class="btn small wa-btn" style="text-decoration:none;text-align:center;" target="_blank" href="${escapeHtml(game.whatsappGroupLink)}">Join WhatsApp Group</a>` : ""}
+          <a class="btn small secondary" style="text-decoration:none;text-align:center;display:block;margin-top:8px;" target="_blank" href="${messageHostReleaseLink(game, entry)}">Message Host to Release Spot</a>
+        </div>`;
+    } else {
+      // rejected, removed, or any other non-active status
+      resultBox.innerHTML = `
+        <div style="margin-top:12px;">
+          <span class="status-tag status-rejected">Not Approved / Removed</span>
+          <p style="font-size:0.85rem;color:var(--muted);margin:8px 0;">Your previous request is no longer active. You can submit a new request if spots reopen.</p>
+        </div>`;
+    }
+  };
+
+  // wa.me link with a plain-text message asking the host to release the player's spot
+  function messageHostReleaseLink(game, entry) {
+    // Keep the WhatsApp message plain ASCII (formatTimeWindow uses typographic separators)
+    const when = (formatTimeWindow(game.date, game.startTime, game.endTime) || "")
+      .replace(/\u00B7/g, "-").replace(/\u2013|\u2014/g, "-");
+    const msg =
+      `Hi ${game.hostName || ""},\n\n` +
+      `I am ${entry.nickname || ""} and I am confirmed for ${sportDisplay(game)} @ ${game.venue || ""} (${when}).\n\n` +
+      `Unfortunately I can no longer attend. Please release my spot for another player. Thank you!`;
+    return `https://wa.me/${game.hostWhatsapp || ""}?text=${encodeURIComponent(msg)}`;
+  }
+
+  // Withdraw a pending request (from the Check Status modal)
+  window.withdrawPendingRequest = async function (index) {
+    const err = document.getElementById("withdraw-error");
+    err.style.display = "none";
+    const game = games.find(g => g.id === currentJoinGameId);
+    if (!game) return;
+    const requests = game.joinRequests || [];
+    if (!requests[index]) return;
+    const player = requests[index];
+    if (!confirm("Withdraw your pending join request? You can re-apply later if you wish.")) return;
+    try {
+      await updateDoc(doc(db, "games", currentJoinGameId), {
+        joinRequests: requests.filter((_, i) => i !== index)
+      });
+      await sendWithdrawnEmail(game, player); // notifies the host
+      closeModal("withdraw-modal");
+      showToast("Your join request has been withdrawn.");
+      // list refreshes automatically via the live onSnapshot feed
+    } catch (e) {
+      err.textContent = "Could not withdraw request: " + e.message;
+      err.style.display = "block";
+    }
+  };
 
   // ---- Host manage modal ----
   window.openManageModal = function (id, label) {
@@ -778,7 +1082,7 @@
              <button class="btn small danger" onclick="setRequestStatus(${i}, 'rejected')">Reject</button>`
           : `<button class="btn small" onclick="setRequestStatus(${i}, 'approved')">Approve</button>
              <button class="btn small danger" onclick="setRequestStatus(${i}, 'rejected')">Reject</button>`) : ""}
-        ${approvedRow ? `<a class="btn small wa-btn" style="text-decoration:none;text-align:center;" target="_blank" href="https://wa.me/${escapeHtml(r.whatsapp)}">WhatsApp Player</a>
+        ${approvedRow ? `<a class="btn small wa-btn" style="text-decoration:none;text-align:center;" target="_blank" href="${whatsappReminderLink(game, r.whatsapp)}">Send Reminder</a>
              <button class="btn small danger" onclick="removeApprovedPlayer(${i})">Remove</button>` : ""}      </div>
     `;
       }).join("");
@@ -787,8 +1091,25 @@
       `<div style="margin-bottom:8px;font-size:0.85rem;color:var(--muted);">👥 ${approvedCount(game)} approved / ${escapeHtml(playersNeededLabel(game))} players needed${full ? " — <strong style='color:var(--danger);'>cap reached</strong>" : ""}</div>` +
       buildEditForm(game) +
       `<button class="btn secondary" style="border-color:#25d366;color:#128c4a;" onclick="copyWhatsAppReminder()">📋 Copy WhatsApp Reminder</button>` +
+      `<button class="btn secondary" style="border-color:#25d366;color:#128c4a;" onclick="copyAllApprovedNumbers()">📞 Copy All Approved Numbers</button>` +
       `<button class="btn danger" onclick="deleteGame()">Delete Game</button>` +
       requestRows;
+  }
+
+  // Pre-filled wa.me reminder link for one approved player
+  function whatsappReminderLink(game, number) {
+    // formatTimeWindow uses typographic separators (·, –); swap them for plain ASCII so
+    // nothing renders as broken characters in WhatsApp
+    const when = (formatTimeWindow(game.date, game.startTime, game.endTime) || "")
+      .replace(/\u00B7/g, "-").replace(/\u2013|\u2014/g, "-");
+    const msg =
+      `Hi ${(game.joinRequests || []).find(r => r.whatsapp === number)?.nickname || ""}!\n\n` +
+      `Reminder for our upcoming game.\n` +
+      `Game: ${sportDisplay(game) || ""}\n` +
+      `Venue: ${game.venue || ""}\n` +
+      `When: ${when}\n\n` +
+      `See you there! - ${game.hostName || "Host"}`;
+    return `https://wa.me/${number}?text=${encodeURIComponent(msg)}`;
   }
 
   // ---- Edit Game Details form (PIN-protected manage panel) ----
@@ -830,6 +1151,14 @@
       </div>
       <button class="btn" onclick="saveGameEdits()">💾 Save Changes</button>
       <p class="error-msg" id="edit-error"></p>
+    </div>
+    <div style="border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:14px;">
+      <label style="display:flex;align-items:center;gap:8px;font-weight:600;font-size:0.85rem;margin:0;">
+        <input type="checkbox" id="e-notify-broadcast" checked style="width:auto;" />
+        Notify existing approved players when someone new joins
+      </label>
+      <label for="e-group-link" style="margin-top:10px;">WhatsApp Group Invite Link <span style="font-weight:400;color:var(--muted);">(optional — included in approval emails)</span></label>
+      <input id="e-group-link" type="url" placeholder="e.g. https://chat.whatsapp.com/AbCdEf" value="${escapeHtml(game.whatsappGroupLink || "")}" />
     </div>`;
   }
 
@@ -873,12 +1202,31 @@
     }
 
     try {
+      // Detect exactly what changed so approved players get a precise update email
+      const changes = [];
+      if (game.venue !== venue) changes.push(`Venue changed from ${game.venue || "(none)"} to ${venue}`);
+      if (game.date !== date) changes.push(`Date changed from ${game.date || "(none)"} to ${date}`);
+      if (game.startTime !== start || game.endTime !== end) changes.push(`Time changed from ${formatTimeWindow(game.date, game.startTime, game.endTime) || "(none)"} to ${formatTimeWindow(date, start, end)}`);
+      if (parseFloat(game.pricePerPerson) !== price) changes.push(`Price changed from ${priceLabel(game.pricePerPerson)} to ${priceLabel(price)}`);
+      if ((game.playersNeeded ?? null) !== needed) changes.push(`Required players changed from ${playersNeededLabel(game)} to ${playersNeededLabel({ playersNeeded: needed })}`);
+
+      const gameStartISO = date && start ? new Date(`${date}T${start}:00+08:00`).toISOString() : "";
+      const groupLinkEl = document.getElementById("e-group-link");
+      const whatsappGroupLink = groupLinkEl ? groupLinkEl.value.trim() : (game.whatsappGroupLink || "");
       await updateDoc(doc(db, "games", currentManageGameId), {
         venue, date, startTime: start, endTime: end,
         pricePerPerson: price,
-        playersNeeded: needed
+        playersNeeded: needed,
+        whatsappGroupLink,
+        gameStartISO,
+        reminderSent: false, // reset so the 1-day-before reminder can fire for the new schedule
+        approvedPlayers: (game.joinRequests || []).filter(r => r.status === "approved")
+          .map(r => ({ name: r.nickname || "", email: r.email || "", whatsapp: r.whatsapp || "" }))
       });
       showToast("✅ Changes saved! Game details updated.");
+      // Notify approved players about material changes (date/time/venue/price only)
+      const material = changes.filter(c => !c.startsWith("Required players"));
+      if (material.length > 0) await sendDetailsUpdatedEmails({ ...game, venue, date, startTime: start, endTime: end, pricePerPerson: price }, material);
       // renderManagePanel + cards refresh automatically via the live onSnapshot feed
     } catch (e) {
       fail("Could not save changes: " + e.message);
@@ -922,6 +1270,35 @@
     }
   };
 
+  // Copy a clean list of all approved players' names + WhatsApp numbers to the clipboard
+  window.copyAllApprovedNumbers = async function () {
+    const game = games.find(g => g.id === currentManageGameId);
+    if (!game || !pinVerified) return;
+    const roster = (game.joinRequests || []).filter(r => r.status === "approved");
+    if (roster.length === 0) {
+      showToast("No approved players yet — nothing to copy.");
+      return;
+    }
+    const list = roster.map(r => `${r.nickname || "Player"}: ${r.whatsapp || "no number"}`).join("\n");
+    const text = `${sportDisplay(game) || ""} @ ${game.venue || ""} — Approved Players (${roster.length}):\n\n${list}`;
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast(`📞 Copied ${roster.length} approved player(s). Paste anywhere!`);
+    } catch (e) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand("copy");
+        showToast(`📞 Copied ${roster.length} approved player(s). Paste anywhere!`);
+      } catch (err) {
+        showToast("⚠️ Could not copy automatically. Please copy manually.");
+      }
+      ta.remove();
+    }
+  };
+
   // Remove an approved player from the roster at any time
   window.removeApprovedPlayer = async function (index) {
     const game = games.find(g => g.id === currentManageGameId);
@@ -932,9 +1309,12 @@
     if (!confirm(`Remove ${name} from the approved roster?`)) return;
     try {
       await updateDoc(doc(db, "games", currentManageGameId), {
-        joinRequests: requests.filter((_, i) => i !== index)
+        joinRequests: requests.filter((_, i) => i !== index),
+        approvedPlayers: requests.filter((r, i) => i !== index && r.status === "approved")
+          .map(r => ({ name: r.nickname || "", email: r.email || "", whatsapp: r.whatsapp || "" }))
       });
       showToast(`${name} removed from the roster.`);
+      await sendRemovedEmail(game, requests[index]); // notify the removed player
       // renderManagePanel runs automatically via the live onSnapshot feed
     } catch (e) {
       showToast("Remove failed: " + e.message);
@@ -945,8 +1325,9 @@
     if (!pinVerified) return;
     const game = games.find(g => g.id === currentManageGameId);
     if (!game) return;
-    if (!confirm(`Delete this ${game.sport || ""} game at ${game.venue || ""}? This cannot be undone.`)) return;
+    if (!confirm(`Delete this ${sportDisplay(game) || ""} game at ${game.venue || ""}? This cannot be undone.`)) return;
     try {
+      await sendCancelledEmails(game); // notify approved players before removal
       await deleteDoc(doc(db, "games", currentManageGameId));
       closeModal("manage-modal");
       showToast("Game deleted. 🗑️");
@@ -967,8 +1348,20 @@
     if (!requests[index]) return;
     requests[index] = { ...requests[index], status };
     try {
-      await updateDoc(doc(db, "games", currentManageGameId), { joinRequests: requests });
-      if (status === "approved") await sendApprovalEmail(game, requests[index]); // notifies player
+      // Broadcast checkbox state (default checked) — only relevant when approving
+      const broadcastEl = document.getElementById("e-notify-broadcast");
+      const doBroadcast = !broadcastEl || broadcastEl.checked;
+      await updateDoc(doc(db, "games", currentManageGameId), {
+        joinRequests: requests,
+        approvedPlayers: requests.filter(r => r.status === "approved")
+          .map(r => ({ name: r.nickname || "", email: r.email || "", whatsapp: r.whatsapp || "" }))
+      });
+      if (status === "approved") {
+        await sendApprovedEmail(game, requests[index]);                       // to the newly approved player
+        if (doBroadcast) await sendNamelistUpdatedEmails(game, requests[index]); // to previously approved players
+      } else {
+        await sendRejectedEmail(game, requests[index]);                       // to the declined applicant
+      }
       renderManagePanel();
       showToast(status === "approved" ? "Player approved! 🎉" : "Request rejected.");
     } catch (e) {
