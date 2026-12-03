@@ -525,6 +525,8 @@
   const sendGameCreatedEmail = (game) => {
     const f = gameNotifyFields(game);
     const subject = `Your NottKaki Game is Live! — ${f.game_title}`;
+    // Single-pass body: the EmailJS template must render ONLY {{message_body}} for this email.
+    // Everything (greeting, summary, PIN, next steps, sign-off) is contained here exactly once.
     const body =
       `Hi ${f.host_name},\n\n` +
       `Great news! Your game ${f.game_title} has been created and is now live on NottKaki for players to join.\n\n` +
@@ -543,12 +545,24 @@
       `Thank you for using NottKaki! If you have any questions regarding your game, feel free to reply directly to this email.\n\n` +
       `Best regards,\n` +
       `NottKaki Team`;
-    return sendPlayerNotification(
-      game, game.hostEmail, game.hostName,
-      subject, body,
-      `Please save your 4-digit Host PIN above. You will need it to unlock the Host Manage panel to approve incoming player requests or update your game details.`,
-      "NottKaki Team"
-    );
+    // Sent directly (not via sendPlayerNotification) so no duplicate next_step/greeting
+    // is appended by the template. next_step and reply_to intentionally empty.
+    return sendEmailNotification(EMAIL_CONFIG.playerUniversalTemplateId, {
+      to_email: game.hostEmail,
+      to_name: game.hostName || "",
+      subject,
+      message_body: body,
+      game_title: f.game_title,
+      game_date: f.game_date,
+      game_time: f.game_time,
+      game_venue: f.game_venue,
+      game_price: f.game_price,
+      host_name: f.host_name,
+      host_whatsapp: f.host_whatsapp,
+      host_email: f.host_email,
+      next_step: "",
+      reply_to: game.hostEmail || ""
+    });
   };
   function gameNotifyFields(game) {
     const title = `${sportDisplay(game)} @ ${game.venue || ""}`;
