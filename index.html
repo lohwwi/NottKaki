@@ -86,6 +86,10 @@
     padding: 4px 10px; border-radius: 999px; font-size: 0.8rem; font-weight: 600;
     margin: 0 6px 6px 0;
   }
+  .badge.full-badge {
+    background: var(--danger); color: #fff; letter-spacing: 1px;
+  }
+  .btn.small:disabled { opacity: 0.55; cursor: not-allowed; }
   .game-actions { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
   .game-actions .btn { flex: 1; margin-top: 0; min-width: 130px; }
   .empty { text-align: center; color: var(--muted); padding: 32px 0; }
@@ -214,9 +218,11 @@
 
       <label for="h-pin">4-digit Host PIN</label>
       <input id="h-pin" type="password" inputmode="numeric" maxlength="4" placeholder="e.g. 1234" />
+      <div class="helper">Save this PIN — you will need it later to edit game details or approve players.</div>
 
       <button class="btn" onclick="createGame()">Create Game</button>
       <p class="error-msg" id="host-error"></p>
+      <div id="pin-confirmation" style="display:none;"></div>
     </div>
   </section>
 
@@ -515,7 +521,35 @@
     }
   }
 
-  // Game summary fields shared by every notification payload
+  // Game creation confirmation — sent to the host with their PIN, using your exact format
+  const sendGameCreatedEmail = (game) => {
+    const f = gameNotifyFields(game);
+    const subject = `Your NottKaki Game is Live! — ${f.game_title}`;
+    const body =
+      `Hi ${f.host_name},\n\n` +
+      `Great news! Your game ${f.game_title} has been created and is now live on NottKaki for players to join.\n\n` +
+      `GAME SUMMARY:\n\n` +
+      `Game / Sport: ${f.game_title}\n` +
+      `Date: ${f.game_date}\n` +
+      `Time: ${f.game_time}\n` +
+      `Venue: ${f.game_venue}\n` +
+      `Players Needed: ${playersNeededLabel(game)}\n` +
+      `Fee / Price: ${f.game_price}\n\n` +
+      `HOST MANAGEMENT DETAILS:\n\n` +
+      `4-Digit Host PIN: ${game.hostPin || ""}\n` +
+      `Manage Link: https://lohwwi.github.io/NottKaki/\n\n` +
+      `WHAT TO DO NEXT?\n` +
+      `Please save your 4-digit Host PIN above. You will need it to unlock the Host Manage panel to approve incoming player requests or update your game details.\n\n` +
+      `Thank you for using NottKaki! If you have any questions regarding your game, feel free to reply directly to this email.\n\n` +
+      `Best regards,\n` +
+      `NottKaki Team`;
+    return sendPlayerNotification(
+      game, game.hostEmail, game.hostName,
+      subject, body,
+      `Please save your 4-digit Host PIN above. You will need it to unlock the Host Manage panel to approve incoming player requests or update your game details.`,
+      "NottKaki Team"
+    );
+  };
   function gameNotifyFields(game) {
     const title = `${sportDisplay(game)} @ ${game.venue || ""}`;
     const dateObj = game.date ? new Date(game.date + "T00:00:00") : null;
@@ -723,14 +757,25 @@
     createBtn.textContent = "Creating...";
 
     try {
+      const createdGame = {
+        sport: sportRaw, customSport, venue, date, startTime: start, endTime: end,
+        playersNeeded: needed, skillLevel: skill,
+        hostName, hostEmail: email, description,
+        hostWhatsapp: whatsapp, pricePerPerson: price, hostPin: pin,
+        joinRequests: []
+      };
       await addDoc(collection(db, "games"), {
         sport: sportRaw, customSport, venue, date, startTime: start, endTime: end,
         playersNeeded: needed, skillLevel: skill,
         hostName, hostEmail: email, description,
         hostWhatsapp: whatsapp, pricePerPerson: price, hostPin: pin,
+        gameStartISO: date && start ? new Date(`${date}T${start}:00+08:00`).toISOString() : "",
+        reminderSent: false,
+        approvedPlayers: [],
         joinRequests: [],
         createdAt: serverTimestamp()
       });
+      await sendGameCreatedEmail(createdGame); // confirmation email to the host
       document.getElementById("h-venue").value = "";
       document.getElementById("h-date").value = "";
       document.getElementById("h-start").value = "";
@@ -751,6 +796,7 @@
       document.getElementById("h-price").value = "";
       document.getElementById("h-pin").value = "";
       showToast("Game created! Players can now request to join.");
+      showPinConfirmation(createdGame);
       switchTab("browse");
     } catch (e) {
       fail("Could not create game: " + e.message);
@@ -761,6 +807,23 @@
     }
   }
   window.createGame = createGame;
+
+  // On-screen confirmation: show the host their chosen PIN so they can save it
+  function showPinConfirmation(game) {
+    const box = document.getElementById("pin-confirmation");
+    box.innerHTML = `
+      <div class="helper" style="background:#fefce8;border-color:#fde047;font-size:0.9rem;">
+        <strong>Game created successfully!</strong><br>
+        Your 4-digit Host PIN is: <strong style="font-size:1.2rem;letter-spacing:2px;">${escapeHtml(game.hostPin)}</strong><br>
+        Keep it safe — you will need it in Host Manage to approve players and edit this game's details. A confirmation email with your PIN has been sent to ${escapeHtml(game.hostEmail || "your email")}.
+        <div style="margin-top:8px;"><button class="btn small secondary" onclick="dismissPinConfirmation()">Got it</button></div>
+      </div>`;
+    box.style.display = "block";
+    box.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+  window.dismissPinConfirmation = function () {
+    document.getElementById("pin-confirmation").style.display = "none";
+  };
 
   function priceLabel(price) {
     const p = parseFloat(price);
@@ -802,10 +865,12 @@
           ${g.description ? `<br>📝 ${escapeHtml(g.description)}` : ""}
           <br>💰 ${escapeHtml(priceLabel(g.pricePerPerson))}
         </div>
-        <div class="player-count">👥 ${approved} approved / ${escapeHtml(playersNeededLabel(g))} players needed</div>
+        <div class="player-count">👥 ${approved} approved / ${escapeHtml(playersNeededLabel(g))} players needed${capReached(g) ? ' <span class="badge full-badge">FULL</span>' : ""}</div>
         ${rosterHtml(g)}
         <div class="game-actions">
-          <button class="btn small" onclick="openJoinModal('${g.id}', \`${escapeHtml(sportDisplay(g))} @ ${escapeHtml(g.venue || "")}\`)">Request to Join</button>
+          ${capReached(g)
+            ? `<button class="btn small" disabled title="Game is full — no more spots available">Game Full</button>`
+            : `<button class="btn small" onclick="openJoinModal('${g.id}', \`${escapeHtml(sportDisplay(g))} @ ${escapeHtml(g.venue || "")}\`)">Request to Join</button>`}
           <button class="btn small secondary" onclick="openManageModal('${g.id}', \`${escapeHtml(sportDisplay(g))} @ ${escapeHtml(g.venue || "")}\`)">Host Manage</button>
         </div>
         <div style="text-align:center;margin-top:6px;">
@@ -833,6 +898,11 @@
 
   // ---- Join request modal ----
   window.openJoinModal = function (id, label) {
+    const game = games.find(g => g.id === id);
+    if (game && capReached(game)) {
+      showToast("This game is full — all spots are taken. Check back later or browse other games!");
+      return;
+    }
     currentJoinGameId = id;
     document.getElementById("join-game-label").textContent = label;
     document.getElementById("join-error").style.display = "none";
