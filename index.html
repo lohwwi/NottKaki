@@ -3,20 +3,59 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>NottKaki — Find Your Game</title>
+<title>NottKaki — UNM Campus Activity Hub</title>
 <!-- EmailJS v4 SDK: active so email notifications work as soon as EMAIL_CONFIG is filled in -->
 <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+<!-- Early handler stubs: prevent ReferenceError if the user interacts before the main module loads -->
+<script>
+  window.__nottkakiReady = false;
+  // Early pricing handlers: real implementations (not no-ops) so that changing the
+  // Pricing Mode dropdown works instantly, even before the main module has loaded.
+  // The module later replaces these with the same logic (kept identical on purpose).
+  window.__pricingFallback = function (prefix) {
+    var modeEl = document.getElementById(prefix + "-pricing-mode");
+    if (!modeEl) return;
+    var mode = modeEl.value;
+    var fixedWrap = document.getElementById(prefix + "-price-fixed-wrap");
+    var splitWrap = document.getElementById(prefix + "-price-split-wrap");
+    if (fixedWrap) fixedWrap.style.display = mode === "fixed" ? "" : "none";
+    if (splitWrap) splitWrap.style.display = mode === "split" ? "" : "none";
+    var preview = document.getElementById(prefix + "-split-preview");
+    if (!preview) return;
+    if (mode !== "split") { preview.textContent = ""; return; }
+    var totalEl = document.getElementById(prefix + "-total");
+    var total = parseFloat(totalEl ? totalEl.value : "0") || 0;
+    if (total <= 0 || !isFinite(total)) { preview.textContent = "💡 Enter the total cost to see the per-person estimate."; return; }
+    var neededEl = document.getElementById(prefix + "-needed") || document.getElementById(prefix + "-needed-club");
+    var cap = parseInt(neededEl ? neededEl.value : "0", 10) || 0;
+    var includeHostEl = document.getElementById(prefix + "-include-host");
+    var includeHost = includeHostEl ? includeHostEl.checked : true;
+    var sharing = Math.max(1, cap + (includeHost ? 1 : 0));
+    preview.textContent = "💡 Estimated split: RM " + (total / sharing).toFixed(2) + " / person (if full: " + sharing + " people)";
+  };
+  window.togglePricingMode = function () {
+    // Inline onchange passes 'h' or 'e'; fall back to detecting which form is open
+    var prefix = arguments[0] || (document.getElementById("e-pricing-mode") ? "e" : "h");
+    window.__pricingFallback(prefix);
+  };
+  window.toggleSportType = window.toggleSportType || function () {};
+  window.toggleEditPlayers = window.toggleEditPlayers || function () {};
+  window.toggleEditSportType = window.toggleEditSportType || function () {};
+</script>
 <style>
   :root {
-    --primary: #16a34a;
-    --primary-dark: #15803d;
-    --accent: #f59e0b;
+    /* University of Nottingham brand colours (official logo palette) */
+    --primary: #003a70;        /* Nottingham deep blue */
+    --primary-dark: #002d57;
+    --primary-light: #0a5aa5;
+    --green: #00867d;          /* Nottingham teal-green accent */
+    --accent: #00867d;
     --danger: #dc2626;
-    --bg: #f4f7f5;
+    --bg: #f2f6fa;
     --card: #ffffff;
-    --text: #1f2937;
-    --muted: #6b7280;
-    --border: #e5e7eb;
+    --text: #14233a;
+    --muted: #5b6b80;
+    --border: #dde5ee;
     --radius: 14px;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -29,19 +68,147 @@
   header {
     background: linear-gradient(135deg, var(--primary-dark), var(--primary));
     color: #fff;
-    padding: 20px 16px;
+    padding: 20px 16px 14px;
     text-align: center;
   }
   header h1 { font-size: 1.6rem; letter-spacing: 0.5px; }
   header p { opacity: 0.9; font-size: 0.9rem; margin-top: 4px; }
-  main { max-width: 760px; margin: 0 auto; padding: 16px; }
-  .tabs { display: flex; gap: 8px; margin: 16px 0; }
-  .tabs button {
-    flex: 1; padding: 12px; border: none; border-radius: var(--radius);
-    background: var(--card); font-weight: 600; font-size: 1rem; cursor: pointer;
-    color: var(--muted); box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+  main { max-width: 760px; margin: 0 auto; padding: 16px 16px 90px; }
+
+  /* ---- Bottom navigation (3 sections) ---- */
+  .bottom-nav {
+    position: fixed; bottom: 0; left: 0; right: 0; z-index: 90;
+    background: var(--card); border-top: 1px solid var(--border);
+    display: flex; justify-content: space-around; align-items: flex-end;
+    padding: 8px 0 max(8px, env(safe-area-inset-bottom));
+    box-shadow: 0 -2px 10px rgba(0,0,0,0.06);
   }
-  .tabs button.active { background: var(--primary); color: #fff; }
+  .bottom-nav button {
+    background: none; border: none; cursor: pointer; color: var(--muted);
+    font-size: 0.72rem; font-weight: 600; display: flex; flex-direction: column;
+    align-items: center; gap: 2px; padding: 4px 18px; border-radius: 12px;
+  }
+  .bottom-nav button .nav-icon { font-size: 1.4rem; line-height: 1; }
+  .bottom-nav button.active { color: var(--primary); }
+  .nav-fab {
+    background: linear-gradient(135deg, var(--primary), var(--primary-light)) !important;
+    color: #fff !important; width: 58px; height: 58px; border-radius: 50% !important;
+    margin-top: -26px; border: 4px solid var(--bg) !important;
+    font-size: 1.7rem !important; justify-content: center;
+    box-shadow: 0 4px 12px rgba(0,58,112,0.35);
+  }
+  .nav-fab:hover { transform: translateY(-2px); }
+
+  /* ---- Category bubble picker (step 1) ---- */
+  .bubble-wrap { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; margin: 20px 0 10px; }
+  .bubble {
+    width: 108px; height: 108px; border-radius: 50%;
+    background: var(--card); border: 3px solid var(--border);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    cursor: pointer; transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), border-color 0.2s, box-shadow 0.2s;
+    text-align: center; padding: 8px;
+  }
+  .bubble .b-icon { font-size: 1.9rem; line-height: 1; transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1); }
+  .bubble .b-label { font-size: 0.62rem; font-weight: 700; margin-top: 5px; color: var(--text); line-height: 1.2; }
+  .bubble:hover .b-icon { transform: scale(1.25) rotate(-6deg); }
+  .bubble:hover { transform: scale(1.08); border-color: var(--primary-light); box-shadow: 0 6px 16px rgba(0,58,112,0.18); }
+  .bubble.popped { animation: bubblePop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1); border-color: var(--primary); background: #eaf2fa; }
+  @keyframes bubblePop {
+    0% { transform: scale(1); }
+    45% { transform: scale(1.18); }
+    70% { transform: scale(0.94); }
+    100% { transform: scale(1.05); }
+  }
+
+  /* ---- 4-block form sections ---- */
+  .form-block {
+    border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 4px 14px 14px; margin: 14px 0;
+  }
+  .form-block h3 {
+    font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.8px;
+    color: var(--primary); margin: 12px 0 2px;
+  }
+  .form-block h3 .blk-tag { color: var(--muted); font-weight: 600; }
+  .cat-field { display: none; }
+  .cat-field.active { display: block; }
+
+  /* ---- Extra category fields ---- */
+  .route-line { font-weight: 600; color: var(--primary); }
+  .tag-pill {
+    display: inline-block; background: #eaf2fa; color: var(--primary);
+    font-size: 0.72rem; font-weight: 600; padding: 3px 9px; border-radius: 999px; margin: 2px 4px 2px 0;
+  }
+  .club-tag { display: inline-block; background: #ede9fe; color: #5b21b6; font-size: 0.75rem; font-weight: 600; padding: 2px 8px; border-radius: 6px; }
+  .walkin-badge { background: #16a34a; }
+  .chip-row { display: flex; gap: 8px; overflow-x: auto; padding: 4px 2px 8px; -webkit-overflow-scrolling: touch; }
+  .chip-row::-webkit-scrollbar { display: none; }
+  .chip {
+    flex: 0 0 auto; padding: 8px 14px; border-radius: 999px; border: 1.5px solid var(--border);
+    background: var(--card); color: var(--muted); font-size: 0.85rem; font-weight: 600;
+    cursor: pointer; white-space: nowrap;
+  }
+  .chip.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+  .chip-row-label { font-size: 0.75rem; font-weight: 700; color: var(--muted); margin: 10px 0 4px; text-transform: uppercase; letter-spacing: 0.5px; }
+
+  /* ---- Category color-coded badges on cards ---- */
+  .cat-badge { font-size: 0.7rem; font-weight: 700; padding: 3px 10px; border-radius: 999px; color: #fff; }
+  .cat-Sports { background: #0072ce; }
+  .cat-Club { background: #7c3aed; }
+  .cat-Ride { background: #ea580c; }
+  .cat-Movie { background: #0d9488; }
+  .cat-Study { background: #b45309; }
+  .cat-Others { background: #6b7280; }
+
+  /* ---- Spots progress bar ---- */
+  .progress-wrap { margin-top: 8px; }
+  .progress-text { font-size: 0.78rem; font-weight: 700; color: var(--primary-dark); margin-bottom: 4px; }
+  .progress-bar { height: 8px; background: var(--border); border-radius: 999px; overflow: hidden; }
+  .progress-fill { height: 100%; background: linear-gradient(90deg, var(--green), var(--primary-light)); border-radius: 999px; transition: width 0.3s; }
+  .progress-full .progress-fill { background: var(--danger); }
+
+  /* ---- NottsToday placeholder ---- */
+  .nottstoday-card { text-align: center; padding: 40px 20px; }
+  .nottstoday-card .big-icon { font-size: 3rem; }
+  .collage-placeholder {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 20px 0;
+  }
+  .collage-placeholder div {
+    background: linear-gradient(135deg, #dbe7f3, #cfe3df); border-radius: 10px; height: 80px;
+    display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 1.4rem;
+  }
+
+  /* ---- Creation modal / drawer ---- */
+  .create-modal { max-width: 480px; }
+  /* Drawer: flex column — header, scrollable form area, sticky footer */
+  #create-drawer {
+    display: flex; flex-direction: column;
+    max-height: 92vh; overflow: hidden; padding: 0;
+  }
+  #create-drawer .step-header,
+  #create-drawer #h-selected-category-note,
+  #create-drawer #host-error,
+  #create-drawer #pin-confirmation { flex-shrink: 0; margin-left: 24px; margin-right: 24px; }
+  #create-drawer #create-step-1 { padding: 24px; overflow-y: auto; }
+  #create-drawer #create-step-2 {
+    display: flex; flex-direction: column;
+    min-height: 0; flex: 1 1 auto; padding: 20px 24px 0;
+  }
+  .create-form-scroll {
+    overflow-y: auto; flex: 1 1 auto; min-height: 0;
+    padding-right: 6px; margin-right: -6px;
+  }
+  .create-footer {
+    flex-shrink: 0; display: flex; gap: 10px;
+    padding: 14px 0 16px; margin-top: 8px;
+    border-top: 1px solid var(--border);
+    background: var(--card);
+  }
+  .create-footer .create-submit { flex: 2 1 auto; margin-top: 0; }
+  .create-footer .create-cancel { flex: 1 1 auto; margin-top: 0; }
+  .create-drawer .form-block { border: 1px solid var(--border); border-radius: var(--radius); padding: 4px 14px 12px; margin: 12px 0; }
+  .create-step { display: none; }
+  .create-step.active { display: block; }
   .card {
     background: var(--card); border-radius: var(--radius);
     padding: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); margin-bottom: 16px;
@@ -74,9 +241,10 @@
     display: inline-block; padding: 3px 10px; border-radius: 999px;
     font-size: 0.75rem; font-weight: 700; color: #fff;
   }
-  .badge.beginner { background: #16a34a; }
+  .badge.beginner, .badge.casual-/-beginner { background: #16a34a; }
   .badge.intermediate { background: #f59e0b; }
-  .badge.pro { background: #dc2626; }
+  .badge.pro, .badge.competitive-/-pro { background: #dc2626; }
+  .badge.open-to-all, .badge.open { background: #2563eb; }
   .game-meta { color: var(--muted); font-size: 0.9rem; margin-top: 8px; line-height: 1.5; }
   .player-count { font-weight: 700; color: var(--primary-dark); margin-top: 8px; }
   .roster { margin-top: 10px; }
@@ -89,6 +257,13 @@
   .badge.full-badge {
     background: var(--danger); color: #fff; letter-spacing: 1px;
   }
+  .badge.ended-badge {
+    background: #6b7280; color: #fff; letter-spacing: 1px;
+  }
+  .game-card.ended { opacity: 0.6; }
+  .toggle-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 0.9rem; }
+  .toggle-row input[type="checkbox"] { width: auto; }
+  .price-hint { font-size: 0.8rem; color: var(--primary-dark); background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 8px 10px; margin-top: 6px; }
   .btn.small:disabled { opacity: 0.55; cursor: not-allowed; }
   .game-actions { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
   .game-actions .btn { flex: 1; margin-top: 0; min-width: 130px; }
@@ -128,126 +303,96 @@
 <body>
 
 <header>
-  <h1>🏸 NottKaki</h1>
-  <p>Find your game kaki/buddy near you. Jom main! (Let's play!)</p>
+  <h1>🎒 NottKaki</h1>
+  <p>UNM's campus activity hub — sports, clubs, rides, movies & study sessions. Jom!</p>
 </header>
 
 <main>
-  <div class="tabs">
-    <button id="tab-host" class="active" onclick="switchTab('host')">Host a Game</button>
-    <button id="tab-browse" onclick="switchTab('browse')">Browse Games</button>
-  </div>
-
-  <!-- Host a Game -->
-  <section id="section-host">
-    <div class="card">
-      <h2 style="margin-bottom:8px;">Host a Game</h2>
-      <label for="h-sport">Sport</label>
-      <select id="h-sport" onchange="toggleCustomSport()">
-        <option>Badminton</option>
-        <option>Futsal</option>
-        <option>Basketball</option>
-        <option>Tennis</option>
-        <option>Pickleball</option>
-        <option>Other…</option>
-      </select>
-      <div id="h-custom-sport-wrap" style="display:none;">
-        <label for="h-custom-sport">Custom Activity</label>
-        <input id="h-custom-sport" type="text" placeholder="e.g. Frisbee" />
-      </div>
-
-      <label for="h-venue">Venue Name</label>
-      <input id="h-venue" type="text" placeholder="e.g. UNM Sports Complex" />
-
-      <label for="h-date">Date</label>
-      <input id="h-date" type="date" />
-
-      <label for="h-start">Start Time</label>
-      <input id="h-start" type="time" />
-
-      <label for="h-end">End Time</label>
-      <input id="h-end" type="time" />
-
-      <label for="h-needed-mode">Number of Required Players</label>
-      <select id="h-needed-mode" onchange="toggleCustomPlayers()">
-        <option value="unlimited">Unlimited</option>
-        <option value="custom">Custom Number…</option>
-      </select>
-      <div id="h-needed-custom-wrap" style="display:none;">
-        <input id="h-needed" type="number" min="1" step="1" placeholder="e.g. 4 (minimum 1)" />
-      </div>
-
-      <label for="h-skill">Skill Level</label>
-      <select id="h-skill">
-        <option>Beginner</option>
-        <option>Intermediate</option>
-        <option>Pro</option>
-      </select>
-      <div class="helper">Beginner = casual &amp; just for fun · Intermediate = regular player · Pro = competitive / experienced</div>
-
-      <label for="h-hostname">Host Name</label>
-      <input id="h-hostname" type="text" placeholder="e.g. Loh Wei" />
-
-      <label for="h-description">Game Description / Notes <span style="font-weight:400;color:var(--muted);">(optional)</span></label>
-      <textarea id="h-description" rows="3" placeholder="e.g. Bring own racket, court fee split equally" style="width:100%;padding:11px 12px;border:1px solid var(--border);border-radius:10px;font-size:1rem;font-family:inherit;"></textarea>
-
-      <label for="h-whatsapp">Host WhatsApp Number</label>
-      <div style="display:flex;gap:8px;">
-        <select id="h-cc" style="flex:0 0 130px;">
-          <option value="60" selected>+60 (MY)</option>
-          <option value="65">+65 (SG)</option>
-          <option value="62">+62 (ID)</option>
-          <option value="66">+66 (TH)</option>
-          <option value="44">+44 (UK)</option>
-          <option value="1">+1 (US/CA)</option>
-          <option value="61">+61 (AU)</option>
-          <option value="86">+86 (CN)</option>
-          <option value="91">+91 (IN)</option>
-          <option value="other">Other…</option>
-        </select>
-        <input id="h-cc-custom" type="text" inputmode="numeric" placeholder="Code" style="flex:0 0 80px;display:none;" maxlength="5" />
-        <input id="h-whatsapp" type="tel" inputmode="numeric" placeholder="e.g. 123456789" style="flex:1;" />
-      </div>
-      <div class="helper">Please enter a contactable WhatsApp number to ensure smooth game coordination.</div>
-
-      <label for="h-email">Email <span style="font-weight:400;color:var(--muted);">(you'll be notified when players request to join)</span></label>
-      <input id="h-email" type="email" placeholder="e.g. lohwei@gmail.com" />
-
-      <label for="h-price">Price per Person (RM) <span style="font-weight:400;color:var(--muted);">(optional — leave blank or 0 for free)</span></label>
-      <input id="h-price" type="number" min="0" step="0.5" placeholder="e.g. 10" />
-
-      <label for="h-pin">4-digit Host PIN</label>
-      <input id="h-pin" type="password" inputmode="numeric" maxlength="4" placeholder="e.g. 1234" />
-      <div class="helper">Save this PIN — you will need it later to edit game details or approve players.</div>
-
-      <button class="btn" onclick="createGame()">Create Game</button>
-      <p class="error-msg" id="host-error"></p>
-      <div id="pin-confirmation" style="display:none;"></div>
+  <!-- ===== What is happening now!? (default feed) ===== -->
+  <section id="section-browse">
+    <div class="chip-row-label">Category</div>
+    <div class="chip-row" id="chips-category">
+      <button class="chip active" data-cat="">All</button>
+      <button class="chip" data-cat="Sports">🏸 Sports</button>
+      <button class="chip" data-cat="Club / Society Event">🏛️ Clubs</button>
+      <button class="chip" data-cat="Split a Ride">🚗 Ride</button>
+      <button class="chip" data-cat="Movie / Hang-Out">🎬 Movie / Hang-Out</button>
+      <button class="chip" data-cat="Study / Group Session">📚 Study</button>
     </div>
-  </section>
-
-  <!-- Browse Games -->
-  <section id="section-browse" style="display:none;">
-    <div class="filters">
-      <select id="f-sport" onchange="renderGames()">
-        <option value="">All Sports</option>
-        <option>Badminton</option>
-        <option>Futsal</option>
-        <option>Basketball</option>
-        <option>Tennis</option>
-        <option>Pickleball</option>
-        <option>Other…</option>
-      </select>
-      <select id="f-skill" onchange="renderGames()">
-        <option value="">All Skill Levels</option>
-        <option>Beginner</option>
-        <option>Intermediate</option>
-        <option>Pro</option>
-      </select>
+    <div class="chip-row-label">Time</div>
+    <div class="chip-row" id="chips-time">
+      <button class="chip active" data-time="all">All Upcoming</button>
+      <button class="chip" data-time="today">Today</button>
+      <button class="chip" data-time="3days">Next 3 Days</button>
+      <button class="chip" data-time="week">This Week</button>
+    </div>
+    <div class="toggle-row">
+      <input type="checkbox" id="f-show-past" onchange="renderGames()" />
+      <label for="f-show-past" style="margin:0;font-weight:600;">Show Past Activities</label>
     </div>
     <div id="games-list"></div>
   </section>
+
+  <!-- ===== NottsToday (placeholder) ===== -->
+  <section id="section-nottstoday" style="display:none;">
+    <div class="card nottstoday-card">
+      <div class="big-icon">📸</div>
+      <h2>NottsToday</h2>
+      <p class="sub">Your daily campus photo collage — coming soon!</p>
+      <div class="collage-placeholder">
+        <div>🏫</div><div>🏸</div><div>🎬</div>
+        <div>🚗</div><div>📚</div><div>🧋</div>
+      </div>
+      <p style="font-size:0.85rem;color:var(--muted);">We're building a daily snapshot of campus life at UNM —
+      snapshots from clubs, sports, food runs and sunsets by the lake. Stay tuned!</p>
+    </div>
+  </section>
+
+  <!-- ===== Host an Activity (legacy tab, now opened via the + FAB) ===== -->
 </main>
+
+<!-- ===== Bottom navigation ===== -->
+<nav class="bottom-nav">
+  <button id="nav-feed" class="active" onclick="switchTab('browse')"><span class="nav-icon">🔥</span>What's Happening</button>
+  <button id="nav-create" class="nav-fab" onclick="openCreateFlow()">+</button>
+  <button id="nav-nottstoday" onclick="switchTab('nottstoday')"><span class="nav-icon">📸</span>NottsToday</button>
+</nav>
+
+<!-- ===== Create Activity drawer (bubble picker + tailored form) ===== -->
+<div class="modal-backdrop" id="create-modal">
+  <div class="modal create-modal" id="create-drawer">
+    <!-- Step 1: category bubbles -->
+    <div id="create-step-1" style="text-align:center;">
+      <h2>Jom! What are we doing?</h2>
+      <p class="sub">Tap a bubble to pick your activity type.</p>
+      <div class="bubble-wrap">
+        <div class="bubble" onclick="selectCategory('Sports')"><div class="b-icon">🏸</div><div class="b-label">Sports</div></div>
+        <div class="bubble" onclick="selectCategory('Club / Society Event')"><div class="b-icon">🏛️</div><div class="b-label">Club &amp; Society Event</div></div>
+        <div class="bubble" onclick="selectCategory('Split a Ride')"><div class="b-icon">🚗</div><div class="b-label">Split a Ride</div></div>
+        <div class="bubble" onclick="selectCategory('Movie / Hang-Out')"><div class="b-icon">🎬</div><div class="b-label">Movie / Hang-Out</div></div>
+        <div class="bubble" onclick="selectCategory('Study / Group Session')"><div class="b-icon">📚</div><div class="b-label">Study / Group Session</div></div>
+      </div>
+      <button class="btn secondary" onclick="closeModal('create-modal')">Cancel</button>
+    </div>
+
+    <!-- Step 2: tailored form (rendered by selectCategory into the scrollable container) -->
+    <div id="create-step-2" style="display:none;">
+      <div class="step-header">
+        <button class="step-back" onclick="showCreateStep(1)">←</button>
+        <h2 style="margin-bottom:0;" id="create-form-title">Create an Activity</h2>
+      </div>
+      <div id="h-selected-category-note" class="helper" style="margin-bottom:8px;"></div>
+      <div id="create-form-container" class="create-form-scroll"></div>
+      <!-- Sticky footer: submit + cancel always visible -->
+      <div class="create-footer">
+        <button class="btn create-submit" onclick="createGame()">Create Activity</button>
+        <button class="btn secondary create-cancel" onclick="showCreateStep(1)">← Change Category</button>
+      </div>
+      <p class="error-msg" id="host-error"></p>
+      <div id="pin-confirmation" style="display:none;"></div>
+    </div>
+  </div>
+</div>
 
 <!-- Request to Join Modal -->
 <div class="modal-backdrop" id="join-modal">
@@ -256,11 +401,12 @@
     <p class="sub" id="join-game-label"></p>
     <label for="j-nick">Nickname</label>
     <input id="j-nick" type="text" placeholder="e.g. Zul" />
-    <label for="j-skill">Your Skill Level</label>
+    <label for="j-skill">Your Skill / Vibe Level</label>
     <select id="j-skill">
-      <option>Beginner</option>
+      <option>Casual / Beginner</option>
       <option>Intermediate</option>
-      <option>Pro</option>
+      <option>Competitive / Pro</option>
+      <option>Open to All</option>
     </select>
     <label for="j-whatsapp">Your WhatsApp Number</label>
     <div style="display:flex;gap:8px;">
@@ -309,8 +455,8 @@
     <h2>Host Manage</h2>
     <p class="sub" id="manage-game-label"></p>
     <div id="pin-section">
-      <label for="m-pin">Enter your 4-digit Host PIN</label>
-      <input id="m-pin" type="password" inputmode="numeric" maxlength="4" placeholder="••••" />
+      <label for="m-pin">Enter your Host PIN</label>
+      <input id="m-pin" type="password" maxlength="12" placeholder="••••••" />
       <button class="btn" onclick="checkPin()">Unlock Panel</button>
       <p class="error-msg" id="manage-error"></p>
     </div>
@@ -367,6 +513,9 @@
   let currentJoinGameId = null;
   let currentManageGameId = null;
   let pinVerified = false;
+  // Master access code that unlocks Host Manage for any activity (all categories).
+  // Not surfaced anywhere in the UI — owners only.
+  const UNIVERSAL_ACCESS_CODE = "NottKaki01";
 
   // ---- Live games feed ----
   const gamesQuery = query(collection(db, "games"), orderBy("createdAt", "desc"));
@@ -378,14 +527,403 @@
       '<p class="empty">Could not load games. Check your connection or Firestore rules.</p>';
   });
 
-  // ---- Tabs ----
+  // ---- Navigation (3 sections) ----
   function switchTab(tab) {
-    document.getElementById("section-host").style.display = tab === "host" ? "" : "none";
     document.getElementById("section-browse").style.display = tab === "browse" ? "" : "none";
-    document.getElementById("tab-host").classList.toggle("active", tab === "host");
-    document.getElementById("tab-browse").classList.toggle("active", tab === "browse");
+    document.getElementById("section-nottstoday").style.display = tab === "nottstoday" ? "" : "none";
+    document.getElementById("nav-feed").classList.toggle("active", tab === "browse");
+    document.getElementById("nav-nottstoday").classList.toggle("active", tab === "nottstoday");
+    if (tab === "browse") renderGames();
+    window.scrollTo({ top: 0 });
   }
   window.switchTab = switchTab;
+
+  // ---- Create flow: step 1 category bubbles -> step 2 tailored form (inside the drawer) ----
+  let selectedCategory = "";
+  // ---- Draft state: preserves typed data across modal toggles, category switches,
+  //      and accidental closes. Cleared only after a successful submission or explicit reset. ----
+  const DRAFT_KEY = "nottkaki_create_draft";
+  function saveCreateDraft() {
+    try {
+      const drawer = document.getElementById("create-drawer");
+      if (!drawer) return;
+      const data = { category: selectedCategory, fields: {} };
+      drawer.querySelectorAll("input, select, textarea").forEach(el => {
+        if (!el.id) return;
+        if (el.type === "checkbox") data.fields[el.id] = el.checked;
+        else data.fields[el.id] = el.value;
+      });
+      sessionStorage.setItem(DRAFT_KEY, JSON.stringify(data));
+    } catch (e) { /* storage unavailable — ignore */ }
+  }
+  function loadCreateDraft() {
+    try {
+      const data = JSON.parse(sessionStorage.getItem(DRAFT_KEY) || "null");
+      return data && data.fields ? data : null;
+    } catch (e) { return null; }
+  }
+  function clearCreateDraft() {
+    try { sessionStorage.removeItem(DRAFT_KEY); } catch (e) { /* ignore */ }
+  }
+  // Restore saved draft values into the currently rendered form
+  function applyCreateDraft() {
+    const draft = loadCreateDraft();
+    if (!draft) return false;
+    // Never override the category the user explicitly tapped in the bubble picker;
+    // only fall back to the draft's category if nothing is selected yet.
+    if (!selectedCategory && draft.category) selectedCategory = draft.category;
+    let restored = 0;
+    Object.entries(draft.fields || {}).forEach(([id, v]) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      if (el.type === "checkbox") el.checked = v === true;
+      else if (v !== "" && v !== null && v !== undefined) { el.value = v; restored++; }
+    });
+    return restored > 0 || (draft.category && draft.category === selectedCategory);
+  }
+  window.clearCreateDraft = clearCreateDraft;
+
+  window.openCreateFlow = function () {
+    selectedCategory = "";
+    // Always clear any previous activity's confirmation banner on a fresh open
+    window.hidePinConfirmation();
+    // If a draft exists, jump straight back into its saved category & form
+    const draft = loadCreateDraft();
+    if (draft && draft.category) {
+      selectCategory(draft.category);
+      applyCreateDraft();
+    } else {
+      showCreateStep(1);
+    }
+    document.getElementById("create-modal").classList.add("open");
+  };
+  // Save the draft whenever the user types/changes anything in the drawer (debounced)
+  let draftSaveTimer = null;
+  document.getElementById("create-drawer").addEventListener("input", () => {
+    clearTimeout(draftSaveTimer);
+    draftSaveTimer = setTimeout(saveCreateDraft, 300);
+  });
+  document.getElementById("create-drawer").addEventListener("change", () => {
+    clearTimeout(draftSaveTimer);
+    draftSaveTimer = setTimeout(saveCreateDraft, 100);
+  });
+  // Hide + clear any leftover 'Activity created successfully!' confirmation so a
+  // prior activity's banner never stays visible under a new form
+  window.hidePinConfirmation = function () {
+    const box = document.getElementById("pin-confirmation");
+    if (box) {
+      box.innerHTML = "";
+      box.style.display = "none";
+    }
+  };
+  window.showCreateStep = function (step) {
+    window.hidePinConfirmation();
+    document.getElementById("create-step-1").style.display = step === 1 ? "" : "none";
+    document.getElementById("create-step-2").style.display = step === 2 ? "" : "none";
+    if (step === 2) {
+      const drawer = document.getElementById("create-drawer");
+      if (drawer) drawer.scrollTop = 0;
+    }
+  };
+  // Safe element setter / getter helpers
+  function setVal(id, value) {
+    const el = document.getElementById(id);
+    if (el) el.value = value;
+  }
+  function getFieldValue(id, fallback = "") {
+    const el = document.getElementById(id);
+    return el ? el.value : fallback;
+  }
+  function getFieldText(id, fallback = "") {
+    const el = document.getElementById(id);
+    return el ? el.value.trim() : fallback;
+  }
+  function getFieldChecked(id, fallback = false) {
+    const el = document.getElementById(id);
+    return el ? el.checked : fallback;
+  }
+  window.setVal = setVal;
+  window.getFieldValue = getFieldValue;
+  window.getFieldText = getFieldText;
+  window.getFieldChecked = getFieldChecked;
+
+  // Renders the exact per-category field sequence inside the drawer's step 2
+  function buildCreateForm(cat) {
+    const hostPersonal = `
+      <label for="h-hostname">Host Name</label>
+      <input id="h-hostname" type="text" placeholder="e.g. Loh Wei" />
+      <label for="h-email">Host Email</label>
+      <input id="h-email" type="email" placeholder="e.g. lohwei@gmail.com" />
+      <label for="h-whatsapp">Host WhatsApp Number</label>
+      <div style="display:flex;gap:8px;">
+        <select id="h-cc" style="flex:0 0 130px;">
+          <option value="60" selected>+60 (MY)</option>
+          <option value="65">+65 (SG)</option>
+          <option value="62">+62 (ID)</option>
+          <option value="66">+66 (TH)</option>
+          <option value="44">+44 (UK)</option>
+          <option value="1">+1 (US/CA)</option>
+          <option value="61">+61 (AU)</option>
+          <option value="86">+86 (CN)</option>
+          <option value="91">+91 (IN)</option>
+        </select>
+        <input id="h-whatsapp" type="tel" inputmode="numeric" placeholder="e.g. 123456789" style="flex:1;" />
+      </div>`;
+    const hostClub = `
+      <label for="h-club-name">Club &amp; Society Name</label>
+      <input id="h-club-name" type="text" placeholder="e.g. ICE UNM" />
+      <label for="h-club-email">Club &amp; Society Email</label>
+      <input id="h-club-email" type="email" placeholder="e.g. iceunm@nottingham.edu.my" />
+      <label for="h-pic-name">PIC Name</label>
+      <input id="h-pic-name" type="text" placeholder="e.g. Loh Wei" />
+      <label for="h-pic-email">PIC Email</label>
+      <input id="h-pic-email" type="email" placeholder="e.g. lohwei@nottingham.edu.my" />
+      <label for="h-pic-whatsapp">PIC WhatsApp Number</label>
+      <div style="display:flex;gap:8px;">
+        <select id="h-pic-cc" style="flex:0 0 130px;">
+          <option value="60" selected>+60 (MY)</option>
+          <option value="65">+65 (SG)</option>
+          <option value="62">+62 (ID)</option>
+          <option value="66">+66 (TH)</option>
+          <option value="44">+44 (UK)</option>
+          <option value="1">+1 (US/CA)</option>
+          <option value="61">+61 (AU)</option>
+          <option value="86">+86 (CN)</option>
+          <option value="91">+91 (IN)</option>
+        </select>
+        <input id="h-pic-whatsapp" type="tel" inputmode="numeric" placeholder="e.g. 123456789" style="flex:1;" />
+      </div>`;
+    const blockDateTime = (ride) => `
+      <label for="h-date">Date</label>
+      <input id="h-date" type="date" />
+      <label for="h-start">${ride ? "Departure Time" : "Start Time"}</label>
+      <input id="h-start" type="time" />
+      ${ride ? `
+      <label for="h-depart-flex">Departure Flexibility</label>
+      <select id="h-depart-flex">
+        <option>Leaving Sharp</option>
+        <option>±15 mins flexible</option>
+        <option>Flexible</option>
+      </select>` : `
+      <label for="h-end">End Time</label>
+      <input id="h-end" type="time" />`}
+      <label for="h-needed">${ride ? "Number of Person Needed" : "Number of Required Players"}</label>
+      <input id="h-needed" type="number" min="1" step="1" placeholder="e.g. 4" />`;
+    const blockPricingFixedSplit = `
+      <label for="h-pricing-mode">Pricing Mode</label>
+      <select id="h-pricing-mode" onchange="togglePricingMode('h')">
+        <option value="fixed">Fixed Price / Person</option>
+        <option value="split">Split Total Cost</option>
+      </select>
+      <div id="h-price-fixed-wrap">
+        <label for="h-price">Price / Person (RM)</label>
+        <input id="h-price" type="number" min="0" step="0.5" placeholder="e.g. 10" />
+      </div>
+      <div id="h-price-split-wrap" style="display:none;">
+        <label for="h-total">Total Cost (RM) <span style="font-weight:400;color:var(--muted);">(e.g. Grab fare, court booking)</span></label>
+        <input id="h-total" type="number" min="0" step="0.01" placeholder="e.g. 40.00" />
+        <label style="display:flex;align-items:center;gap:8px;font-weight:600;font-size:0.85rem;margin-top:8px;">
+          <input type="checkbox" id="h-include-host" checked style="width:auto;" />
+          Include Host in split
+        </label>
+        <div class="price-hint" id="h-split-preview"></div>
+      </div>`;
+    const blockPricingOptional = `
+      <label for="h-price">Price / Estimated Cost (RM) <span style="font-weight:400;color:var(--muted);">(optional — blank = Free / Own Pay)</span></label>
+      <input id="h-price" type="number" min="0" step="0.5" placeholder="e.g. 5" />`;
+    const blockNotesPin = `
+      <label for="h-description">Description / Notes <span style="font-weight:400;color:var(--muted);">(optional)</span></label>
+      <textarea id="h-description" rows="3" placeholder="e.g. Bring own racket, meet at the lobby first" style="width:100%;padding:11px 12px;border:1px solid var(--border);border-radius:10px;font-size:1rem;font-family:inherit;"></textarea>
+      <label for="h-pin">6-Digit Host PIN</label>
+      <div style="position:relative;display:flex;align-items:center;">
+        <input id="h-pin" type="password" inputmode="numeric" maxlength="6" placeholder="e.g. 123456" style="width:100%;padding-right:44px;" />
+        <button type="button" id="h-pin-toggle" aria-label="Show or hide PIN" title="Show / hide PIN"
+          onclick="togglePinVisibility()"
+          style="position:absolute;right:8px;background:none;border:none;cursor:pointer;font-size:1.1rem;line-height:1;padding:4px;color:var(--muted);">👁️</button>
+      </div>
+      <div class="helper">Save this PIN — you will need it later to edit activity details or approve participants.</div>`;
+
+    if (cat === "Sports") return `
+      <div class="form-block">${hostPersonal}</div>
+      <div class="form-block">
+        <label for="h-title">Activity / Event Title</label>
+        <input id="h-title" type="text" placeholder="e.g. Badminton Doubles at the Sports Complex" />
+        <label for="h-sport-type">Sport Type</label>
+        <select id="h-sport-type" onchange="toggleSportType()">
+          <option>Badminton</option><option>Futsal</option><option>Basketball</option>
+          <option>Tennis</option><option>Pickleball</option><option>Volleyball</option><option>Others</option>
+        </select>
+        <div id="h-sport-type-custom-wrap" style="display:none;">
+          <label for="h-sport-type-custom">Custom Sport</label>
+          <input id="h-sport-type-custom" type="text" placeholder="e.g. Table Tennis" />
+        </div>
+        <label for="h-venue">Venue</label>
+        <input id="h-venue" type="text" placeholder="e.g. UNM Sports Complex" />
+      </div>
+      <div class="form-block">
+        <label for="h-skill">Skill Level</label>
+        <select id="h-skill">
+          <option>Beginner</option><option>Intermediate</option><option>Pro</option><option>All Levels</option>
+        </select>
+      </div>
+      <div class="form-block">${blockDateTime(false)}</div>
+      <div class="form-block">${blockPricingFixedSplit}</div>
+      <div class="form-block">${blockNotesPin}</div>`;
+
+    if (cat === "Club / Society Event") return `
+      <div class="form-block">${hostClub}</div>
+      <div class="form-block">
+        <label for="h-event-name">Event Name</label>
+        <input id="h-event-name" type="text" placeholder="e.g. BIM Workshop, AGM 2026, Campus Booth" />
+        <label for="h-venue">Venue</label>
+        <input id="h-venue" type="text" placeholder="e.g. UNM Auditorium, Student Association Room" />
+        <label for="h-eligibility">Audience Eligibility</label>
+        <select id="h-eligibility">
+          <option>Open to All UNM Students</option>
+          <option>Club Members Only</option>
+          <option>By Invitation</option>
+        </select>
+        <label for="h-poster-link">Event Poster / Info Link <span style="font-weight:400;color:var(--muted);">(optional)</span></label>
+        <input id="h-poster-link" type="url" placeholder="e.g. https://instagram.com/p/…" />
+      </div>
+      <div class="form-block">
+        <label for="h-needed-club">Number of Participants</label>
+        <input id="h-needed-club" type="number" min="1" step="1" placeholder="e.g. 50" />
+        <label for="h-reg-mode">Registration Mode</label>
+        <select id="h-reg-mode">
+          <option value="approval">Requires Host Approval</option>
+          <option value="walkin">Open Walk-in — No Approval Needed</option>
+        </select>
+      </div>
+      <div class="form-block">
+        <label for="h-date">Date</label>
+        <input id="h-date" type="date" />
+        <label for="h-start">Start Time</label>
+        <input id="h-start" type="time" />
+        <label for="h-end">End Time</label>
+        <input id="h-end" type="time" />
+      </div>
+      <div class="form-block">${blockPricingOptional}</div>
+      <div class="form-block">${blockNotesPin}</div>`;
+
+    if (cat === "Split a Ride") return `
+      <div class="form-block">${hostPersonal}</div>
+      <div class="form-block">
+        <label for="h-title">Activity / Event Title</label>
+        <input id="h-title" type="text" placeholder="e.g. Grab to TBS / KL" />
+        <label for="h-pickup">Meeting / Pickup Point</label>
+        <input id="h-pickup" type="text" placeholder="e.g. UNM Gate 2" />
+        <label for="h-dest">Destination</label>
+        <input id="h-dest" type="text" placeholder="e.g. MRT Kajang / TBS / KL / KLIA" />
+        <label for="h-extra-stop">Allow Another Stop Point?</label>
+        <select id="h-extra-stop">
+          <option>No</option><option>Yes</option>
+        </select>
+        <label for="h-luggage">Luggage Space</label>
+        <select id="h-luggage">
+          <option>Yes — Big Boot</option><option>Hand-carry Only</option><option>No</option>
+        </select>
+      </div>
+      <div class="form-block">${blockDateTime(true)}</div>
+      <div class="form-block">${blockPricingFixedSplit}</div>
+      <div class="form-block">${blockNotesPin}</div>`;
+
+    if (cat === "Movie / Hang-Out") return `
+      <div class="form-block">${hostPersonal}</div>
+      <div class="form-block">
+        <label for="h-movie-name">Movie / Hang-Out Name</label>
+        <input id="h-movie-name" type="text" placeholder="e.g. Late Night Mamak, Movie: Avatar 3" />
+        <label for="h-venue">Venue / Mall</label>
+        <input id="h-venue" type="text" placeholder="e.g. IOI City Mall GSC, EcoHill" />
+      </div>
+      <div class="form-block">
+        <label for="h-pref">Preference</label>
+        <select id="h-pref">
+          <option>Open to All</option><option>Male Only</option><option>Female Only</option>
+        </select>
+      </div>
+      <div class="form-block">${blockDateTime(false)}</div>
+      <div class="form-block">${blockPricingOptional}</div>
+      <div class="form-block">${blockNotesPin}</div>`;
+
+    // Study / Group Session
+    return `
+      <div class="form-block">${hostPersonal}</div>
+      <div class="form-block">
+        <label for="h-study-topic">Course / Study Topic</label>
+        <input id="h-study-topic" type="text" placeholder="e.g. CIVE2014 Soil Mechanics, Pomodoro Focus" />
+        <label for="h-meeting-point">Meeting Point</label>
+        <input id="h-meeting-point" type="text" placeholder="e.g. Library Level 2, Block B Pod" />
+      </div>
+      <div class="form-block">
+        <label for="h-study-vibe">Preference</label>
+        <select id="h-study-vibe">
+          <option>Open to All</option><option>Quiet / Silent Focus</option>
+          <option>Group Discussion</option><option>Male Only</option><option>Female Only</option>
+        </select>
+      </div>
+      <div class="form-block">${blockDateTime(false)}</div>
+      <div class="form-block">${blockPricingOptional}</div>
+      <div class="form-block">${blockNotesPin}</div>`;
+  }
+
+  // Toggle the 6-digit Host PIN input between password (masked) and plain text.
+  // Purely visual: does not submit the form or alter the PIN value.
+  window.togglePinVisibility = function () {
+    const input = document.getElementById("h-pin");
+    const btn = document.getElementById("h-pin-toggle");
+    if (!input) return;
+    const show = input.type === "password";
+    input.type = show ? "text" : "password";
+    if (btn) btn.textContent = show ? "🙈" : "👁️";
+  };
+  window.selectCategory = function (cat) {
+    selectedCategory = cat;
+    // Single-select bubble behavior: clear highlight from ALL bubbles, then highlight the tapped one
+    const bubbles = document.querySelectorAll("#create-modal .bubble");
+    const idx = ["Sports", "Club / Society Event", "Split a Ride", "Movie / Hang-Out", "Study / Group Session"].indexOf(cat);
+    bubbles.forEach(b => b.classList.remove("popped"));
+    if (bubbles[idx]) bubbles[idx].classList.add("popped");
+    // Render the tailored form inside the drawer and switch to step 2 immediately
+    const container = document.getElementById("create-form-container");
+    if (container) container.innerHTML = buildCreateForm(cat);
+    const note = document.getElementById("h-selected-category-note");
+    if (note) {
+      const emoji = (typeof categoryEmoji === "function" ? categoryEmoji({ category: cat, sport: cat }) : "") || "🎯";
+      note.textContent = `${emoji} Category: ${cat}`;
+    }
+    const titleEl = document.getElementById("create-form-title");
+    if (titleEl) titleEl.textContent = cat === "Split a Ride" ? "Split a Ride" : "Create an Activity";
+    showCreateStep(2);
+    // Pre-fill saved host/PIC contact details (null-safe) and wire pricing/sport-type handlers
+    prefillCreateForm(cat);
+    // Restore any typed draft values for this category (never wipe user's typed data)
+    applyCreateDraft();
+    // Re-bind country-code dropdowns for the freshly rendered form
+    setupCountryCode("h-cc", "h-cc-custom");
+    setupCountryCode("h-pic-cc", "h-pic-cc-custom");
+    const pm = document.getElementById("h-pricing-mode");
+    if (pm) togglePricingMode("h");
+    bindPricingPreview("h");
+    const st = document.getElementById("h-sport-type");
+    if (st) st.addEventListener("change", toggleSportType);
+  };
+
+  // Pre-fill saved contact details into the rendered form (null-safe)
+  function prefillCreateForm(cat) {
+    const c = getUserContact();
+    if (!c) return;
+    const club = cat === "Club / Society Event";
+    if (club) {
+      if (c.name) setVal("h-pic-name", c.name);
+      if (c.email) setVal("h-pic-email", c.email);
+      if (c.whatsapp) setVal("h-pic-whatsapp", c.whatsapp);
+    } else {
+      if (c.name) setVal("h-hostname", c.name);
+      if (c.email) setVal("h-email", c.email);
+      if (c.whatsapp) setVal("h-whatsapp", c.whatsapp);
+    }
+  }
 
   // ---- Toast ----
   let toastTimer;
@@ -414,6 +952,151 @@
     return String(game.playersNeeded);
   }
 
+  // ---- Game expiry helpers ----
+  // Unified helper: computes the activity's true end timestamp (ms) in Malaysia time (UTC+8).
+  // Handles overnight rollover (endTime <= startTime means the activity ends the NEXT day,
+  // e.g. Fri 11:00 PM – Sat 1:00 AM) and falls back to startTime + 1 hour when no endTime
+  // is set (e.g. Split a Ride) so upcoming rides stay active until departure.
+  function getActivityEndTimestamp(game) {
+    if (!game.date) return null;
+    const start = game.startTime || "00:00";
+    const end = game.endTime || "";
+    let endMinutes;
+    if (!end) {
+      endMinutes = minutesOf(start) + 60; // no endTime: departure + 1 hour buffer
+    } else {
+      endMinutes = minutesOf(end);
+      const startMinutes = minutesOf(start);
+      if (endMinutes <= startMinutes) endMinutes += 24 * 60; // overnight rollover
+    }
+    // Base = midnight of the activity date (MY time); endTs = midnight + absolute end minutes
+    const midnight = new Date(`${game.date}T00:00:00+08:00`);
+    if (isNaN(midnight)) return null;
+    return midnight.getTime() + endMinutes * 60 * 1000;
+  }
+
+  function gameEnded(game) {
+    const endTs = getActivityEndTimestamp(game);
+    if (endTs === null) return false;
+    // Compare against Malaysia "now" regardless of the viewer's timezone
+    const nowMY = new Date(new Date().getTime() + (new Date().getTimezoneOffset() * 60 + 8 * 3600) * 1000);
+    return endTs < nowMY.getTime();
+  }
+
+  // Post-event guard for participant emails: true only when a valid end timestamp
+  // exists and is already in the past. Unparseable/missing schedules never block emails.
+  const isActivityEnded = (activity) => gameEnded(activity);
+  window.isActivityEnded = isActivityEnded;
+
+  // ---- Smart split-bill pricing helpers ----
+  // Returns { label, perPerson, fullLobby } describing the game's pricing model
+  function priceInfo(game) {
+    const approved = approvedCount(game);
+    if (game.pricingMode === "split") {
+      const total = parseFloat(game.totalCost) || 0;
+      if (total <= 0) return { label: "Free", perPerson: 0 };
+      const unlimited = game.playersNeeded === null || game.playersNeeded === undefined;
+      const includeHost = game.includeHost !== false; // default checked
+      // Live sharing: approved players (+ host if included); at least 1 person
+      const currentSharing = Math.max(1, approved + (includeHost ? 1 : 0));
+      const perPerson = total / currentSharing;
+      if (unlimited) {
+        return {
+          label: `Dynamic split: Total RM ${total.toFixed(2)} ÷ confirmed players`,
+          perPerson,
+          perPersonLabel: `RM ${perPerson.toFixed(2)} / pax now`
+        };
+      }
+      const fullSharing = Math.max(1, game.playersNeeded + (includeHost ? 1 : 0));
+      const fullPerPerson = total / fullSharing;
+      return {
+        label: `Estimated split: RM ${fullPerPerson.toFixed(2)} / person (if full: ${fullSharing} players)`,
+        perPerson,
+        perPersonLabel: `RM ${perPerson.toFixed(2)} / pax now (RM ${fullPerPerson.toFixed(2)} if full)`,
+        fullPerPerson,
+        fullSharing
+      };
+    }
+    // Fixed mode
+    const p = parseFloat(game.pricePerPerson);
+    return { label: (!p || p <= 0) ? "Free" : `RM ${p.toFixed(2)} / person`, perPerson: p || 0 };
+  }
+
+  // Formatted price for EmailJS payloads / WhatsApp messages
+  function priceDisplay(game) {
+    const info = priceInfo(game);
+    return info.perPersonLabel || info.label;
+  }
+
+  // Category emoji map (backward compatible: old records store the sport as `sport`)
+  const CATEGORY_EMOJI = {
+    "Sports": "🏸", "Club / Society Event": "🎭", "Split-a-Grab / Ride": "🚗",
+    "Movie / Hangout": "🎬", "Study / Group Session": "📚", "Other…": "🎯"
+  };
+  const SPORT_EMOJI = {
+    "Badminton": "🏸", "Futsal": "⚽", "Basketball": "🏀",
+    "Tennis": "🎾", "Pickleball": "🏓", "Other…": "🎯"
+  };
+  const LEGACY_SPORT_NAMES = ["Badminton", "Futsal", "Basketball", "Tennis", "Pickleball"];
+  function categoryEmoji(game) {
+    const cat = game.category || game.sport || "";
+    // Legacy sports records (sport = Badminton/Futsal/…) reuse the old per-sport emoji map
+    if (cat === "Sports" || LEGACY_SPORT_NAMES.includes(cat)) {
+      return SPORT_EMOJI[game.sport] || "🏸";
+    }
+    return CATEGORY_EMOJI[cat] || "🎯";
+  }
+
+  // ---- Share to WhatsApp invite ----
+  function shareGameToWhatsApp(game) {
+    const emoji = categoryEmoji(game);
+    const d = game.date ? new Date(game.date + "T00:00:00") : null;
+    const dateStr = d && !isNaN(d) ? d.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long", year: "numeric" }) : (game.date || "");
+    const fmtT = (t) => {
+      if (!t) return "";
+      const [h, m] = t.split(":").map(Number);
+      return `${h % 12 === 0 ? 12 : h % 12}:${String(m).padStart(2, "0")} ${h >= 12 ? "PM" : "AM"}`;
+    };
+    const spotsLeft = game.playersNeeded === null || game.playersNeeded === undefined
+      ? "Unlimited"
+      : `${Math.max(0, game.playersNeeded - approvedCount(game))} of ${game.playersNeeded}`;
+    const msg =
+      `${emoji} Jom! Looking for kaki for *${activityDisplay(game) || "an activity"}* @ *${game.venue || ""}*!\n\n` +
+      `📅 Date: ${dateStr}\n` +
+      `⏰ Time: ${fmtT(game.startTime)} – ${fmtT(game.endTime)}\n` +
+      `📊 Level: ${game.skillLevel || ""}\n` +
+      `💰 Fee: ${priceDisplay(game)}\n` +
+      `👥 Spots Left: ${spotsLeft}\n\n` +
+      `Tap here to join or check live roster 👇\n` +
+      `https://lohwwi.github.io/NottKaki/`;
+    return `https://wa.me/?text=${encodeURIComponent(msg)}`;
+  }
+
+  window.shareGameToWhatsApp = function (id) {
+    const game = games.find(g => g.id === id);
+    if (!game) return;
+    window.open(shareGameToWhatsApp(game), "_blank");
+  };
+
+  window.copyGameInvite = async function (id) {
+    const game = games.find(g => g.id === id);
+    if (!game) return;
+    const url = shareGameToWhatsApp(game);
+    const msg = decodeURIComponent(url.split("text=")[1].replace(/\+/g, " ")) + "\n\n" + url;
+    try {
+      await navigator.clipboard.writeText(msg);
+      showToast("Invite copied to clipboard!");
+    } catch (e) {
+      showToast("⚠️ Could not copy automatically.");
+    }
+  };
+
+  function shareButtonsHtml(game) {
+    return `
+      <button class="btn small wa-btn" style="text-decoration:none;text-align:center;" onclick="shareGameToWhatsApp('${game.id}')">📲 Share</button>
+      <button class="btn small secondary" onclick="copyGameInvite('${game.id}')">Copy Invite</button>`;
+  }
+
   // ---- Shared helpers ----
   function isValidEmail(email) {
     return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email);
@@ -425,6 +1108,10 @@
     let local = String(raw || "").replace(/[\s\-+().]/g, "");
     const code = String(cc || "").replace(/\D/g, "");
     if (!/^\d{1,5}$/.test(code)) return null;
+    // Accept numbers pasted WITH the country code prefix (e.g. "60123456789" with +60 selected)
+    if (code === "60" && local.startsWith("60") && /^60(11\d{8}|(10|1[2-9])\d{7})$/.test(local)) {
+      return local;
+    }
     // strip accidental leading 0(s) from the local number
     local = local.replace(/^0+/, "");
     if (!/^\d+$/.test(local) || local.length === 0) return null;
@@ -444,10 +1131,21 @@
     return (/^\d{8,15}$/.test(combined)) ? combined : null;
   }
 
-  // Wire up country-code dropdowns: show custom input when "other" selected
+  // Read the host's stored WhatsApp number (hostWhatsapp / whatsapp / phone) and return
+  // sanitized digits-only for wa.me links, or "" when absent/invalid.
+  function hostWhatsappDigits(game) {
+    if (!game) return "";
+    const raw = game.hostWhatsapp || game.whatsapp || game.phone || "";
+    const digits = String(raw).replace(/\D/g, "");
+    return digits.length >= 8 ? digits : "";
+  }
+
+  // Wire up country-code dropdowns: show custom input when "other" selected.
+  // Null-safe: never throws if the elements aren't mounted yet (e.g. dynamic form not rendered).
   function setupCountryCode(selectId, customId) {
     const sel = document.getElementById(selectId);
     const custom = document.getElementById(customId);
+    if (!sel || !custom) return;
     sel.addEventListener("change", () => {
       const other = sel.value === "other";
       custom.style.display = other ? "" : "none";
@@ -509,11 +1207,20 @@
 
   // ---- Email notification hooks ----
   // Uses EMAIL_CONFIG at the top of this script. A subtle toast shows send status.
+  // Email failures are logged + toasted but NEVER block Firestore writes or UI actions.
+  const EMAIL_KEY_VALID = typeof EMAIL_CONFIG.publicKey === "string" &&
+    EMAIL_CONFIG.publicKey.trim() !== "" &&
+    !/^(YOUR_|PLACEHOLDER|xxx|TODO)/i.test(EMAIL_CONFIG.publicKey.trim());
   async function sendEmailNotification(templateId, payload) {
     if (!EMAIL_CONFIG.enabled || !templateId) return;
+    if (!EMAIL_KEY_VALID) {
+      console.warn("EmailJS skipped: publicKey missing or placeholder.");
+      return;
+    }
     try {
       if (typeof emailjs === "undefined") throw new Error("EmailJS SDK not loaded");
-      await emailjs.send(EMAIL_CONFIG.serviceId, templateId, payload);
+      // EmailJS v4: pass the public key explicitly per-send for reliability
+      await emailjs.send(EMAIL_CONFIG.serviceId, templateId, payload, { publicKey: EMAIL_CONFIG.publicKey });
       showToast("📧 Notification email sent.");
     } catch (e) {
       console.warn("Email send failed:", e);
@@ -521,37 +1228,16 @@
     }
   }
 
-  // Game creation confirmation — sent to the host with their PIN, using your exact format
+  // Game creation confirmation — params-only payload: template_7gudea6 renders the greeting,
+  // GAME SUMMARY, HOST CONTACT DETAILS and WHAT TO DO NEXT sections itself, so we pass
+  // individual fields (no full email body in message_body, no duplicate sections).
   const sendGameCreatedEmail = (game) => {
-    const f = gameNotifyFields(game);
-    const subject = `Your NottKaki Game is Live! — ${f.game_title}`;
-    // Single-pass body: the EmailJS template must render ONLY {{message_body}} for this email.
-    // Everything (greeting, summary, PIN, next steps, sign-off) is contained here exactly once.
-    const body =
-      `Hi ${f.host_name},\n\n` +
-      `Great news! Your game ${f.game_title} has been created and is now live on NottKaki for players to join.\n\n` +
-      `GAME SUMMARY:\n\n` +
-      `Game / Sport: ${f.game_title}\n` +
-      `Date: ${f.game_date}\n` +
-      `Time: ${f.game_time}\n` +
-      `Venue: ${f.game_venue}\n` +
-      `Players Needed: ${playersNeededLabel(game)}\n` +
-      `Fee / Price: ${f.game_price}\n\n` +
-      `HOST MANAGEMENT DETAILS:\n\n` +
-      `4-Digit Host PIN: ${game.hostPin || ""}\n` +
-      `Manage Link: https://lohwwi.github.io/NottKaki/\n\n` +
-      `WHAT TO DO NEXT?\n` +
-      `Please save your 4-digit Host PIN above. You will need it to unlock the Host Manage panel to approve incoming player requests or update your game details.\n\n` +
-      `Thank you for using NottKaki! If you have any questions regarding your game, feel free to reply directly to this email.\n\n` +
-      `Best regards,\n` +
-      `NottKaki Team`;
-    // Sent directly (not via sendPlayerNotification) so no duplicate next_step/greeting
-    // is appended by the template. next_step and reply_to intentionally empty.
+    const f = buildEmailPayloadFields(game);
     return sendEmailNotification(EMAIL_CONFIG.playerUniversalTemplateId, {
       to_email: game.hostEmail,
       to_name: game.hostName || "",
-      subject,
-      message_body: body,
+      subject: `Your NottKaki Activity is Live! — ${f.game_title}`,
+      message_body: `Great news! Your activity ${f.game_title} has been created and is now live on NottKaki for participants to join. Here are your activity details and Host PIN for managing it:`,
       game_title: f.game_title,
       game_date: f.game_date,
       game_time: f.game_time,
@@ -560,31 +1246,94 @@
       host_name: f.host_name,
       host_whatsapp: f.host_whatsapp,
       host_email: f.host_email,
-      next_step: "",
-      reply_to: game.hostEmail || ""
+      next_step: `🔐 Your 6-Digit Host PIN: ${game.hostPin || ""}\n\nPlease save this PIN! You will need it to unlock the Host Manage panel at https://github.io to approve join requests, update activity details, or cancel the activity.`,
+      reply_to: game.hostEmail
     });
   };
   function gameNotifyFields(game) {
-    const title = `${sportDisplay(game)} @ ${game.venue || ""}`;
+    const title = activityDisplay(game) || "Activity";
     const dateObj = game.date ? new Date(game.date + "T00:00:00") : null;
     const gameDate = dateObj && !isNaN(dateObj)
       ? dateObj.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long", year: "numeric" })
       : (game.date || "");
     return {
       game_title: title,
+      category: categoryDisplay(game),
       game_date: gameDate,
       game_time: formatTimeWindow(game.date, game.startTime, game.endTime) || "",
       game_venue: game.venue || "",
-      game_price: priceLabel(game.pricePerPerson),
+      game_price: priceDisplay(game),
       host_name: game.hostName || "",
       host_whatsapp: game.hostWhatsapp || "",
       host_email: game.hostEmail || ""
     };
   }
 
+  // Category-aware email payload builder: maps any activity (all 5 categories plus
+  // legacy records that only have `sport`) into the existing EmailJS template keys.
+  function buildEmailPayloadFields(activity) {
+    const g = activity || {};
+    const cat = g.category || g.sport || "";
+    const isLegacySport = !g.category && LEGACY_SPORT_NAMES.includes(cat);
+    const isRide = cat === "Split a Ride";
+    const isClub = cat === "Club / Society Event";
+    const isSports = cat === "Sports" || isLegacySport;
+    const isMovie = cat === "Movie / Hang-Out";
+    const isStudy = cat === "Study / Group Session";
+
+    // ---- game_title: "[Category] Title" ----
+    const catTag = isSports ? "[Sports]" : isClub ? "[Club Event]" : isRide ? "[Ride Split]"
+      : isMovie ? "[Movie / Hang-Out]" : isStudy ? "[Study]" : "[Activity]";
+    const baseTitle = isClub ? (g.eventName || g.title || "")
+      : isRide ? `${g.pickup || "?"} → ${g.dest || "?"}`
+      : isMovie ? (g.movieName || g.title || "")
+      : isStudy ? (g.studyTopic || g.title || "")
+      : (g.title || g.sportType || cat);
+    const game_title = `${catTag} ${baseTitle}`.trim();
+
+    // ---- game_venue ----
+    let game_venue;
+    if (isRide) {
+      game_venue = `Pickup: ${g.pickup || "?"} → Destination: ${g.dest || "?"} (Extra Stop: ${g.extraStop || "No"}, Luggage: ${g.luggage || "No"})`;
+    } else {
+      game_venue = g.venue || g.meetingPoint || "";
+    }
+
+    // ---- game_time ----
+    const game_time = isRide
+      ? `${g.startTime || ""}${g.departFlex ? ` (${g.departFlex})` : ""}`
+      : (formatTimeWindow(g.date, g.startTime, g.endTime) || `${g.startTime || ""}${g.endTime ? " – " + g.endTime : ""}`);
+
+    // ---- game_price ----
+    let game_price;
+    if ((isSports || isRide) && g.pricingMode === "split") {
+      const info = priceInfo(g);
+      game_price = info.label || "Split Total Cost";
+    } else if (isSports || isRide) {
+      game_price = g.pricingMode === "split" ? "Split Total Cost" : "Fixed Price / Person";
+      const p = parseFloat(g.pricePerPerson) || 0;
+      if (isSports && p > 0) game_price = `Fixed Price / Person — RM ${p.toFixed(2)}`;
+    } else {
+      const p = parseFloat(g.pricePerPerson);
+      game_price = (!p || p <= 0) ? "Free / Own Pay" : `RM ${p.toFixed(2)}`;
+    }
+
+    // ---- host identity: PIC for Club events, host otherwise (with fallback) ----
+    const host_name = (isClub ? (g.picName || g.hostName) : g.hostName) || "";
+    const host_whatsapp = (isClub ? (g.picWhatsapp || g.hostWhatsapp) : g.hostWhatsapp) || "";
+    const host_email = (isClub ? (g.picEmail || g.hostEmail) : g.hostEmail) || "";
+
+    const dateObj = g.date ? new Date(g.date + "T00:00:00") : null;
+    const game_date = dateObj && !isNaN(dateObj)
+      ? dateObj.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long", year: "numeric" })
+      : (g.date || "");
+
+    return { game_title, game_date, game_time, game_venue, game_price, host_name, host_whatsapp, host_email };
+  }
+
   // Build and send a player notification via the universal template
   async function sendPlayerNotification(game, toEmail, toName, subject, messageBody, nextStep, replyTo) {
-    const f = gameNotifyFields(game);
+    const f = buildEmailPayloadFields(game);
     await sendEmailNotification(EMAIL_CONFIG.playerUniversalTemplateId, {
       to_email: toEmail,
       to_name: toName || "",
@@ -606,7 +1355,7 @@
   // 1) Host join request — structured fields via hostJoinTemplateId
   const sendJoinRequestEmail = (game, player) =>
     sendEmailNotification(EMAIL_CONFIG.hostJoinTemplateId, (() => {
-      const f = gameNotifyFields(game);
+      const f = buildEmailPayloadFields(game);
       return {
         to_email: game.hostEmail,
         host_name: game.hostName,
@@ -620,151 +1369,205 @@
       };
     })());
 
-  // Roster summary used by broadcasts
-  function rosterSummary(game) {
-    const roster = (game.joinRequests || []).filter(r => r.status === "approved");
-    const names = roster.map((r, i) => `${i + 1}. ${r.nickname || "Player"}`).join("\n");
-    return {
-      count: roster.length,
-      names,
-      cap: playersNeededLabel(game)
-    };
-  }
-
-  // 2) Request Approved
   const sendApprovedEmail = (game, player) => {
     const groupNote = game.whatsappGroupLink
-      ? `Join the official game WhatsApp group here: ${game.whatsappGroupLink}. Otherwise, please save the host's WhatsApp number above and arrive 10–15 minutes early at the venue.`
+      ? `Join the official activity WhatsApp group here: ${game.whatsappGroupLink}. Otherwise, please save the host's WhatsApp number above and arrive 10–15 minutes early at the venue.`
       : `Please save the host's WhatsApp number above and arrive 10–15 minutes early at the venue.`;
     return sendPlayerNotification(
       game, player.email, player.nickname,
-      `NottKaki: Spot Confirmed! You are approved for ${sportDisplay(game)} @ ${game.venue || ""}`,
-      `Great news! The host (${game.hostName || ""}) has reviewed and approved your request to join ${sportDisplay(game)} @ ${game.venue || ""}. Your spot on the confirmed player roster is now locked in.`,
+      `NottKaki: Spot Confirmed! You are approved for ${activityDisplay(game)} @ ${game.venue || ""}`,
+      `Great news! The host (${(game.picName || game.hostName) || ""}) has reviewed and approved your request to join ${activityDisplay(game)} @ ${game.venue || ""}. Your spot on the confirmed roster is now locked in.`,
       groupNote
     );
   };
 
-  // 3) Namelist Updated broadcast to previously approved players (excluding the new one)
-  const sendNamelistUpdatedEmails = (game, newPlayer) => {
-    const prev = (game.joinRequests || []).filter(r => r.status === "approved" && r !== newPlayer);
-    const s = rosterSummary(game);
-    const title = `${sportDisplay(game)} @ ${game.venue || ""}`;
-    return Promise.all(prev.map(p =>
-      sendPlayerNotification(
-        game, p.email, p.nickname,
-        `NottKaki: Namelist Updated! New member joined ${title}`,
-        `Good news! The roster for ${title} has just been updated—${newPlayer.nickname || "a new player"} has joined the confirmed player list! Current confirmed count: ${s.count}/${s.cap}.\n\nUpdated Confirmed Namelist:\n${s.names}`,
-        `Get ready for the game! You can view the full live roster anytime on NottKaki or coordinate with the group via WhatsApp.`
-      )
-    ));
-  };
-
   // 4) Request Rejected
-  const sendRejectedEmail = (game, player) =>
+  const sendRejectedEmail = (game, participant) =>
     sendPlayerNotification(
-      game, player.email, player.nickname,
-      `NottKaki: Update regarding your join request for ${sportDisplay(game)} @ ${game.venue || ""}`,
-      `Thank you for your interest in joining ${sportDisplay(game)} @ ${game.venue || ""}. Unfortunately, the host (${game.hostName || ""}) was unable to approve your request for this session—either the player slots have already filled up or the host adjusted the roster requirements.`,
-      `No further action is needed for this game. Visit NottKaki anytime to browse other open sessions happening near you and request to join another game!`
+      game, participant.email, participant.nickname,
+      `NottKaki: Update regarding your join request for ${activityDisplay(game)} @ ${game.venue || ""}`,
+      `Thank you for your interest in joining ${activityDisplay(game)} @ ${game.venue || ""}. Unfortunately, the host (${(game.picName || game.hostName) || ""}) was unable to approve your request for this activity—either the participant slots have already filled up or the host adjusted the roster requirements.`,
+      `No further action is needed for this activity. Visit NottKaki anytime to browse other open activities happening near you and request to join another one!`
     );
 
-  // 5) Removed from Confirmed Namelist
-  const sendRemovedEmail = (game, player) =>
+  // 5) Removed from Confirmed Roster
+  const sendRemovedEmail = (game, participant) =>
     sendPlayerNotification(
-      game, player.email, player.nickname,
-      `NottKaki: Important Roster Update — Removed from ${sportDisplay(game)} @ ${game.venue || ""}`,
-      `Please be informed that the host (${game.hostName || ""}) has updated the confirmed roster and removed your name from ${sportDisplay(game)} @ ${game.venue || ""}. Your spot is no longer reserved for this session.`,
-      `If you believe this removal was made in error or would like more details, please contact the host directly via WhatsApp (+${game.hostWhatsapp || ""}) or reply to this email.`
+      game, participant.email, participant.nickname,
+      `NottKaki: Important Roster Update — Removed from ${activityDisplay(game)} @ ${game.venue || ""}`,
+      `Please be informed that the host (${(game.picName || game.hostName) || ""}) has updated the confirmed roster and removed your name from ${activityDisplay(game)} @ ${game.venue || ""}. Your spot is no longer reserved for this activity.`,
+      `If you believe this removal was made in error or would like more details, please contact the host directly via WhatsApp (+${(game.picWhatsapp || game.hostWhatsapp) || ""}) or reply to this email.`
     );
 
-  // 6) Event Details Updated — broadcast changed fields to all approved players
+  // 6) Event Details Updated — broadcast changed fields to all approved participants
+  // Uses template_7gudea6 via sendPlayerNotification (which calls buildEmailPayloadFields),
+  // so the template variables stay exactly the same.
   const sendDetailsUpdatedEmails = (game, changes) => {
-    const title = `${sportDisplay(game)} @ ${game.venue || ""}`;
     const changeList = changes.map(c => `• ${c}`).join("\n");
     const roster = (game.joinRequests || []).filter(r => r.status === "approved" && r.email);
     return Promise.all(roster.map(p =>
       sendPlayerNotification(
         game, p.email, p.nickname,
-        `NottKaki: Important Schedule/Venue Update for ${title}`,
-        `The host (${game.hostName || ""}) has updated the details for ${title}. Specifically, the following changes were made:\n${changeList}\n\nPlease review the updated Game Summary below carefully.`,
-        `If the new time, date, or venue no longer works for your schedule, please message the host on WhatsApp (+${game.hostWhatsapp || ""}) as soon as possible so they can free up your spot for another player.`
+        `NottKaki: Important Update for ${activityDisplay(game)}`,
+        `The host (${(game.picName || game.hostName) || ""}) has updated important details for this activity. Here is what changed:\n${changeList}\n\nPlease review the updated Activity Summary below carefully.`,
+        `Please check the updated summary above. If you can no longer make it, contact the host/PIC via WhatsApp (+${(game.picWhatsapp || game.hostWhatsapp) || ""}) or reply to this email as soon as possible so your spot can be offered to another participant.`
       )
     ));
   };
 
   // 8) Join Request Withdrawn — to the host, reusing playerUniversalTemplateId
-  const sendWithdrawnEmail = (game, player) => {
-    const title = `${sportDisplay(game)} @ ${game.venue || ""}`;
+  const sendWithdrawnEmail = (game, participant) => {
+    const title = `${activityDisplay(game)} @ ${game.venue || ""}`;
     return sendPlayerNotification(
       game, game.hostEmail, game.hostName,
       `NottKaki: Join request withdrawn for ${title}`,
-      `Please be informed that ${player.nickname || "a player"} (WhatsApp: +${player.whatsapp || ""}, Email: ${player.email || ""}) has withdrawn their pending join request for ${title}. Their request has been automatically removed from your pending queue.`,
+      `Please be informed that ${participant.nickname || "a participant"} (WhatsApp: +${participant.whatsapp || ""}, Email: ${participant.email || ""}) has withdrawn their pending join request for ${title}. Their request has been automatically removed from your pending queue.`,
       `No further action is needed on your part. You can open Host Manage on NottKaki anytime to review your remaining pending requests and confirmed roster.`,
-      player.email || ""
+      participant.email || ""
     );
   };
 
-  // 7) Event Cancelled — to all approved players before deleting
+  // 7) Event Cancelled — to all approved participants before deleting
   const sendCancelledEmails = (game) => {
-    const title = `${sportDisplay(game)} @ ${game.venue || ""}`;
+    const title = `${activityDisplay(game)} @ ${game.venue || ""}`;
     const roster = (game.joinRequests || []).filter(r => r.status === "approved" && r.email);
     return Promise.all(roster.map(p =>
       sendPlayerNotification(
         game, p.email, p.nickname,
-        `NottKaki: Game Cancelled — ${title}`,
-        `We regret to inform you that the host (${game.hostName || ""}) has cancelled ${title} and removed the session from NottKaki. You do not need to attend this session.`,
-        `If you have already made any payment arrangements or have questions about the cancellation, please reach out directly to the host via WhatsApp (+${game.hostWhatsapp || ""}) or reply to this email.`
+        `NottKaki: Activity Cancelled — ${title}`,
+        `We regret to inform you that the host (${(game.picName || game.hostName) || ""}) has cancelled ${title} and removed the activity from NottKaki. You do not need to attend this session.`,
+        `If you have already made any payment arrangements or have questions about the cancellation, please reach out directly to the host via WhatsApp (+${(game.picWhatsapp || game.hostWhatsapp) || ""}) or reply to this email.`
       )
     ));
   };
 
   // ---- Create game ----
   let creatingGame = false;
+  // Field readers are defined once at the top of the script (getFieldValue / getFieldText / getFieldChecked)
+
   async function createGame() {
     if (creatingGame) return;
     const err = document.getElementById("host-error");
-    err.style.display = "none";
-    const sportRaw = document.getElementById("h-sport").value;
-    const customSport = sportRaw === "Other…" ? document.getElementById("h-custom-sport").value.trim() : "";
-    const venue = document.getElementById("h-venue").value.trim();
-    const date = document.getElementById("h-date").value;
-    const start = document.getElementById("h-start").value;
-    const end = document.getElementById("h-end").value;
-    const neededMode = document.getElementById("h-needed-mode").value;
-    let needed = null; // null = unlimited
-    if (neededMode === "custom") {
-      needed = parseInt(document.getElementById("h-needed").value, 10);
-      if (!needed || needed < 1) return fail("Custom number of players must be a whole number of at least 1.");
+    if (err) err.style.display = "none";
+    // Normalize the active category: prefer the tapped bubble; the h-sport mirror is
+    // only a fallback for legacy flows, and never lets it invent a ride category.
+    const category = selectedCategory || getFieldValue("h-sport", "");
+    const isRideCategory = category === "Split a Ride" || category === "Split a Ride".trim();
+    if (!isRideCategory) {
+      // Safety net: ride-only fields must never be required or read for non-ride categories
+      selectedCategory = category;
     }
-    if (sportRaw === "Other…" && !customSport) return fail("Please enter the custom activity name (e.g. Frisbee).");
-    const skill = document.getElementById("h-skill").value;
-    const hostName = document.getElementById("h-hostname").value.trim();
-    const description = document.getElementById("h-description").value.trim();
-    const cc = document.getElementById("h-cc").value === "other"
-      ? document.getElementById("h-cc-custom").value.trim()
-      : document.getElementById("h-cc").value;
-    const whatsappRaw = document.getElementById("h-whatsapp").value.trim();
-    const email = document.getElementById("h-email").value.trim();
-    const priceRaw = document.getElementById("h-price").value.trim();
-    const pin = document.getElementById("h-pin").value.trim();
+    const customSport = "";
+    // Club & Society Event has a single Event Name input that feeds both title and eventName;
+    // other categories keep their own title field / category-specific source.
+    const eventName = category === "Club / Society Event" ? getFieldText("h-event-name") : "";
+    const title = getFieldText("h-title")
+      || (category === "Club / Society Event" ? eventName
+      : category === "Movie / Hang-Out" ? getFieldText("h-movie-name")
+      : category === "Study / Group Session" ? getFieldText("h-study-topic")
+      : category === "Split a Ride" ? getFieldText("h-dest")
+      : getFieldValue("h-sport-type", ""));
+    // Category-specific fields (defaults for categories where the field isn't rendered)
+    const sportType = category === "Sports"
+      ? (getFieldValue("h-sport-type") === "Others"
+          ? (getFieldText("h-sport-type-custom") || "Others")
+          : getFieldValue("h-sport-type"))
+      : "";
+    const eligibility = category === "Club / Society Event" ? getFieldValue("h-eligibility") : "";
+    const posterLink = category === "Club / Society Event" ? getFieldText("h-poster-link") : "";
+    const pickup = category === "Split a Ride" ? getFieldText("h-pickup") : "";
+    const dest = category === "Split a Ride" ? getFieldText("h-dest") : "";
+    const extraStop = category === "Split a Ride" ? getFieldValue("h-extra-stop", "No") : "";
+    const luggage = category === "Split a Ride" ? getFieldValue("h-luggage", "No") : "";
+    const movieName = category === "Movie / Hang-Out" ? getFieldText("h-movie-name") : "";
+    const studyTopic = category === "Study / Group Session" ? getFieldText("h-study-topic") : "";
+    const meetingPoint = category === "Study / Group Session" ? getFieldText("h-meeting-point") : "";
+    // Organizer details (club uses PIC fields; others use personal)
+    const isClub = category === "Club / Society Event";
+    const clubName = isClub ? getFieldText("h-club-name") : "";
+    const clubEmail = isClub ? getFieldText("h-club-email") : "";
+    const picName = isClub ? getFieldText("h-pic-name") : "";
+    const picEmail = isClub ? getFieldText("h-pic-email") : "";
+    const picCc = isClub
+      ? (getFieldValue("h-pic-cc") === "other"
+          ? getFieldText("h-pic-cc-custom")
+          : (getFieldValue("h-pic-cc") || "60"))
+      : "";
+    const picWhatsappRaw = isClub ? getFieldText("h-pic-whatsapp") : "";
+    const walkIn = isClub && getFieldValue("h-reg-mode") === "walkin";
+    const regMode = isClub ? getFieldValue("h-reg-mode", "approval") : "approval";
+    const venue = category === "Split a Ride" ? getFieldText("h-pickup") : getFieldText("h-venue");
+    const date = getFieldValue("h-date");
+    const start = getFieldValue("h-start");
+    const end = category === "Split a Ride" ? "" : getFieldValue("h-end");
+    const departFlex = category === "Split a Ride" ? getFieldValue("h-depart-flex", "Leaving Sharp") : "";
+    const neededRaw = category === "Club / Society Event"
+      ? getFieldValue("h-needed-club", getFieldValue("h-needed", "0"))
+      : getFieldValue("h-needed", "0");
+    const needed = parseInt(neededRaw, 10);
+    const skill = category === "Sports" ? getFieldValue("h-skill") : "";
+    const pref = category === "Movie / Hang-Out" ? getFieldValue("h-pref") : "";
+    const studyVibe = category === "Study / Group Session" ? getFieldValue("h-study-vibe") : "";
+    // Organizer contact (club: PIC; others: personal)
+    const hostName = isClub ? picName : getFieldText("h-hostname");
+    const description = getFieldText("h-description");
+    const cc = isClub ? (picCc || "60")
+      : (getFieldValue("h-cc") === "other"
+          ? getFieldText("h-cc-custom")
+          : (getFieldValue("h-cc") || "60"));
+    const whatsappRaw = isClub ? picWhatsappRaw : getFieldText("h-whatsapp");
+    const email = isClub ? (picEmail || clubEmail) : getFieldText("h-email");
+    const pricingMode = (category === "Sports" || category === "Split a Ride")
+      ? getFieldValue("h-pricing-mode", "fixed")
+      : "fixed";
+    const priceRaw = getFieldText("h-price");
+    const totalRaw = getFieldText("h-total");
+    const includeHost = getFieldChecked("h-include-host", true);
+    const fail = (msg) => { if (err) { err.textContent = msg; err.style.display = "block"; } };
+    const pin = getFieldText("h-pin");
+    if (!/^\d{6}$/.test(pin)) return fail("Please enter a 6-digit Host PIN (numbers only).");
 
-    const fail = (msg) => { err.textContent = msg; err.style.display = "block"; };
-
-    if (!venue) return fail("Please enter a venue name.");
-    if (!date) return fail("Please pick a date.");
-    if (date < todayMalaysia()) return fail(`Game date cannot be earlier than today (${todayMalaysia()}, Malaysia time).`);
-    if (!start) return fail("Please pick a start time.");
-    if (!end) return fail("Please pick an end time.");
-    if (start === end) return fail("End Time cannot be the same as Start Time. (Overnight games like 10:00 PM – 12:00 AM are fine!)");
+    // Block A validation
+    if (isClub) {
+      if (!clubName) return fail("Please enter the Club / Society Name.");
+      if (!clubEmail || !isValidEmail(clubEmail)) return fail("Please enter a valid Club / Society Email.");
+      if (!picName) return fail("Please enter the PIC Name.");
+      if (!picEmail || !isValidEmail(picEmail)) return fail("Please enter a valid PIC Email.");
+    } else {
+      if (!hostName) return fail("Please enter a host name.");
+    }
+    if (!isValidEmail(email)) return fail("Please enter a valid email address.");
     const whatsapp = normalizeWhatsapp(whatsappRaw, cc);
     if (!whatsapp) return fail("WhatsApp number invalid. For +60: enter e.g. 123456789 (10-19 + 7 digits or 11 + 8 digits, no leading 0). Other countries: 8–15 digits total.");
-    if (!hostName) return fail("Please enter a host name.");
-    if (!isValidEmail(email)) return fail("Please enter a valid email address.");
-    const price = priceRaw === "" ? 0 : parseFloat(priceRaw);
-    if (isNaN(price) || price < 0) return fail("Price must be 0 or a positive number.");
-    if (!/^\d{4}$/.test(pin)) return fail("PIN must be exactly 4 digits.");
 
-    const createBtn = document.querySelector("#section-host .btn");
+    if (!title) return fail("Please enter an Activity / Event Title.");
+    if (category === "Sports" && sportType === "Others" && !getFieldText("h-sport-type-custom")) {
+      return fail("Please enter the custom sport name.");
+    }
+    if (isRideCategory && (!pickup || !dest)) return fail("Please enter both the Pickup Point and Destination for the ride split.");
+    if (!venue && category !== "Split a Ride" && category !== "Movie / Hang-Out" && category !== "Study / Group Session") return fail("Please enter the venue.");
+    if (category === "Movie / Hang-Out" && !venue) return fail("Please enter the venue / mall.");
+    if (category === "Study / Group Session" && !meetingPoint) return fail("Please enter the meeting point.");
+    if (!date) return fail("Please pick a date.");
+    if (date < todayMalaysia()) return fail(`Activity date cannot be earlier than today (${todayMalaysia()}, Malaysia time).`);
+    if (!start) return fail("Please pick a start time.");
+    if (category !== "Split a Ride") {
+      if (!end) return fail("Please pick an end time.");
+      if (start === end) return fail("End Time cannot be the same as Start Time. (Overnight activities like 10:00 PM – 12:00 AM are fine!)");
+    }
+    if (!needed || needed < 1) return fail("Participants / Spots Needed must be at least 1.");
+    if (isClub && !walkIn && !picWhatsappRaw) return fail("Please enter the PIC WhatsApp number.");
+    let price = 0, totalCost = null;
+    if (pricingMode === "split") {
+      totalCost = totalRaw === "" ? 0 : parseFloat(totalRaw);
+      if (isNaN(totalCost) || totalCost < 0) return fail("Total cost must be 0 or a positive number.");
+    } else {
+      price = priceRaw === "" ? 0 : parseFloat(priceRaw);
+      if (isNaN(price) || price < 0) return fail("Price must be 0 or a positive number.");
+    }
+
+    const createBtn = document.querySelector("#create-drawer button.btn[onclick='createGame()']");
+    if (!createBtn) return fail("Internal error: create button missing. Please refresh the page.");
     creatingGame = true;
     createBtn.disabled = true;
     createBtn.dataset.originalText = createBtn.textContent;
@@ -772,17 +1575,25 @@
 
     try {
       const createdGame = {
-        sport: sportRaw, customSport, venue, date, startTime: start, endTime: end,
+        category, title, sport: category, sportType, eventName, eligibility, posterLink,
+        pickup, dest, extraStop, luggage,
+        movieName, studyTopic, meetingPoint,
+        departFlex, pref, studyVibe, regMode, walkIn, clubName, clubEmail, picName, picEmail,
+        venue: venue || pickup || meetingPoint, date, startTime: start, endTime: end,
         playersNeeded: needed, skillLevel: skill,
         hostName, hostEmail: email, description,
-        hostWhatsapp: whatsapp, pricePerPerson: price, hostPin: pin,
+        hostWhatsapp: whatsapp, pricingMode, pricePerPerson: price, totalCost, includeHost, hostPin: pin,
         joinRequests: []
       };
       await addDoc(collection(db, "games"), {
-        sport: sportRaw, customSport, venue, date, startTime: start, endTime: end,
+        category, title, sport: category, sportType, eventName, eligibility, posterLink,
+        pickup, dest, extraStop, luggage,
+        movieName, studyTopic, meetingPoint,
+        departFlex, pref, studyVibe, regMode, walkIn, clubName, clubEmail, picName, picEmail,
+        venue: venue || pickup || meetingPoint, date, startTime: start, endTime: end,
         playersNeeded: needed, skillLevel: skill,
         hostName, hostEmail: email, description,
-        hostWhatsapp: whatsapp, pricePerPerson: price, hostPin: pin,
+        hostWhatsapp: whatsapp, pricingMode, pricePerPerson: price, totalCost, includeHost, hostPin: pin,
         gameStartISO: date && start ? new Date(`${date}T${start}:00+08:00`).toISOString() : "",
         reminderSent: false,
         approvedPlayers: [],
@@ -790,34 +1601,53 @@
         createdAt: serverTimestamp()
       });
       await sendGameCreatedEmail(createdGame); // confirmation email to the host
-      document.getElementById("h-venue").value = "";
-      document.getElementById("h-date").value = "";
-      document.getElementById("h-start").value = "";
-      document.getElementById("h-end").value = "";
-      document.getElementById("h-needed-mode").value = "unlimited";
-      document.getElementById("h-needed").value = "";
-      document.getElementById("h-needed-custom-wrap").style.display = "none";
-      document.getElementById("h-sport").value = "Badminton";
-      document.getElementById("h-custom-sport").value = "";
-      document.getElementById("h-custom-sport-wrap").style.display = "none";
-      document.getElementById("h-hostname").value = "";
-      document.getElementById("h-description").value = "";
-      document.getElementById("h-whatsapp").value = "";
-      document.getElementById("h-cc-custom").value = "";
-      document.getElementById("h-cc").value = "60";
-      document.getElementById("h-cc-custom").style.display = "none";
-      document.getElementById("h-email").value = "";
-      document.getElementById("h-price").value = "";
-      document.getElementById("h-pin").value = "";
-      showToast("Game created! Players can now request to join.");
+      // Auto-save host contact for next time (localStorage, null-safe)
+      saveUserContact({ name: hostName, whatsapp, email });
+      // Reset all form fields (null-safe: only reset elements that exist)
+      ["h-venue", "h-date", "h-start", "h-end", "h-needed", "h-needed-club", "h-custom-sport",
+       "h-sport-type-custom", "h-event-name", "h-poster-link", "h-pickup", "h-dest",
+       "h-movie-name", "h-study-topic", "h-meeting-point", "h-description", "h-whatsapp",
+       "h-cc-custom", "h-email", "h-price", "h-total", "h-pin", "h-club-name", "h-club-email",
+       "h-pic-name", "h-pic-email", "h-pic-whatsapp", "h-pic-cc-custom", "h-hostname"
+      ].forEach(id => setVal(id, ""));
+      // Reset the PIN input back to masked mode after a successful create
+      const pinInput = document.getElementById("h-pin");
+      if (pinInput) pinInput.type = "password";
+      const pinToggle = document.getElementById("h-pin-toggle");
+      if (pinToggle) pinToggle.textContent = "👁️";
+      [["h-eligibility", "Open to All UNM Students"], ["h-extra-stop", "No"],
+       ["h-luggage", "Yes — Big Boot"], ["h-depart-flex", "Leaving Sharp"],
+       ["h-pref", "Open to All"], ["h-study-vibe", "Open to All"],
+       ["h-reg-mode", "approval"], ["h-sport-type", "Badminton"],
+       ["h-sport", "Sports"], ["h-cc", "60"], ["h-pic-cc", "60"], ["h-pricing-mode", "fixed"]
+      ].forEach(([id, v]) => setVal(id, v));
+      const ih = document.getElementById("h-include-host");
+      if (ih) ih.checked = true;
+      ["h-sport-type-custom-wrap", "h-price-split-wrap", "h-pic-cc-custom"].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.style.display = "none";
+      });
+      const fw = document.getElementById("h-price-fixed-wrap");
+      if (fw) fw.style.display = "";
+      const sp = document.getElementById("h-split-preview");
+      if (sp) sp.textContent = "";
+      // Clear the rendered form, the saved draft, and return to the bubble picker
+      clearCreateDraft();
+      const container = document.getElementById("create-form-container");
+      if (container) container.innerHTML = "";
+      selectedCategory = "";
+      showCreateStep(1);
+      showToast("Activity created! Players can now request to join.");
       showPinConfirmation(createdGame);
       switchTab("browse");
     } catch (e) {
-      fail("Could not create game: " + e.message);
+      fail("Could not create the activity: " + e.message + ". Please check your connection and try again.");
     } finally {
       creatingGame = false;
-      createBtn.disabled = false;
-      createBtn.textContent = createBtn.dataset.originalText || "Create Game";
+      if (createBtn) {
+        createBtn.disabled = false;
+        createBtn.textContent = createBtn.dataset.originalText || "Create Activity";
+      }
     }
   }
   window.createGame = createGame;
@@ -827,16 +1657,27 @@
     const box = document.getElementById("pin-confirmation");
     box.innerHTML = `
       <div class="helper" style="background:#fefce8;border-color:#fde047;font-size:0.9rem;">
-        <strong>Game created successfully!</strong><br>
-        Your 4-digit Host PIN is: <strong style="font-size:1.2rem;letter-spacing:2px;">${escapeHtml(game.hostPin)}</strong><br>
+        <strong>Activity created successfully!</strong><br>
+        Your 6-digit Host PIN is: <strong style="font-size:1.2rem;letter-spacing:2px;">${escapeHtml(game.hostPin)}</strong><br>
         Keep it safe — you will need it in Host Manage to approve players and edit this game's details. A confirmation email with your PIN has been sent to ${escapeHtml(game.hostEmail || "your email")}.
+        <div class="game-actions" style="margin-top:10px;">
+          <button class="btn small wa-btn" onclick="shareGameToWhatsApp('${game.id || ""}')" id="pin-share-btn">📲 Share Invite on WhatsApp</button>
+        </div>
         <div style="margin-top:8px;"><button class="btn small secondary" onclick="dismissPinConfirmation()">Got it</button></div>
       </div>`;
     box.style.display = "block";
     box.scrollIntoView({ behavior: "smooth", block: "center" });
+    // The newly created game doc isn't in local `games` yet (Firestore sync lag), so bind the
+    // share handler directly to the createdGame object.
+    const btn = document.getElementById("pin-share-btn");
+    if (btn) btn.onclick = () => window.__shareCreatedGame(game);
   }
   window.dismissPinConfirmation = function () {
-    document.getElementById("pin-confirmation").style.display = "none";
+    window.hidePinConfirmation();
+  };
+  // Share a freshly created game (not yet in the local `games` cache) to WhatsApp
+  window.__shareCreatedGame = function (game) {
+    window.open(shareGameToWhatsApp(game), "_blank");
   };
 
   function priceLabel(price) {
@@ -845,53 +1686,206 @@
     return `RM ${p} / person`;
   }
 
-  // Display name for a game's activity: custom name when sport is "Other…"
+  // Display helpers for a game/activity record.
+  // New records: category + title. Legacy records: sport (+ customSport when "Other…").
+  function categoryDisplay(game) {
+    return game.category || game.sport || "";
+  }
+  function titleDisplay(game) {
+    return game.title || "";
+  }
+  // Legacy alias kept so all existing call sites keep working
   function sportDisplay(game) {
-    return game.sport === "Other…" ? (game.customSport || "Other") : (game.sport || "");
+    return categoryDisplay(game);
+  }
+  // Full display heading: "[Title] — [Category]" or falls back cleanly for legacy records
+  function activityDisplay(game) {
+    const t = titleDisplay(game), c = categoryDisplay(game);
+    if (t && c) return `${t} (${c})`;
+    return t || c || "";
+  }
+
+  // Quick-tap chip filter state
+  let chipCategory = "";   // "" = All
+  let chipTime = "all";    // all | today | 3days | week
+
+  function initChipFilters() {
+    document.querySelectorAll("#chips-category .chip").forEach(chip => {
+      chip.addEventListener("click", () => {
+        document.querySelectorAll("#chips-category .chip").forEach(c => c.classList.remove("active"));
+        chip.classList.add("active");
+        chipCategory = chip.dataset.cat || "";
+        renderGames();
+      });
+    });
+    document.querySelectorAll("#chips-time .chip").forEach(chip => {
+      chip.addEventListener("click", () => {
+        document.querySelectorAll("#chips-time .chip").forEach(c => c.classList.remove("active"));
+        chip.classList.add("active");
+        chipTime = chip.dataset.time || "all";
+        renderGames();
+      });
+    });
+  }
+  initChipFilters();
+
+  // Time-range matching in Malaysia time (UTC+8): does the game fall within the window?
+  // Uses the game's END timestamp (overnight-aware via getActivityEndTimestamp), so a game
+  // that starts tonight and ends past midnight still shows under "Today".
+  function withinTimeRange(game, range) {
+    if (range === "all" || !game.date) return true;
+    const endTs = getActivityEndTimestamp(game);
+    if (endTs === null) return true;
+    // "Now" in Malaysia time
+    const nowMY = new Date(new Date().getTime() + (new Date().getTimezoneOffset() * 60 + 8 * 3600) * 1000);
+    const startMY = new Date(`${game.date}T${game.startTime || "00:00"}:00+08:00`);
+    if (isNaN(startMY)) return true;
+    const daysAhead = Math.floor((startMY - nowMY) / (24 * 3600 * 1000));
+    if (range === "today") {
+      // Include if it starts today OR is still ongoing (ends after now)
+      return startMY.toISOString().slice(0, 10) === nowMY.toISOString().slice(0, 10) || daysAhead === 0 || endTs > nowMY.getTime() && daysAhead < 0;
+    }
+    if (range === "3days") return daysAhead <= 3 || (endTs > nowMY.getTime() && daysAhead < 0);
+    if (range === "week") return daysAhead <= 7 || (endTs > nowMY.getTime() && daysAhead < 0);
+    return true;
+  }
+
+  // Inline clickable WhatsApp link for the card's host row ("" when no valid number)
+  function hostWhatsappLinkHtml(g) {
+    const digits = hostWhatsappDigits(g);
+    if (!digits) return "";
+    return ` <a href="https://wa.me/${digits}" target="_blank" rel="noopener noreferrer"
+      title="Message the host on WhatsApp"
+      style="color:var(--green);font-weight:600;text-decoration:none;font-size:0.9rem;"
+      onclick="event.stopPropagation();">💬 +${digits}</a>`;
   }
 
   function renderGames() {
-    const fSport = document.getElementById("f-sport").value;
-    const fSkill = document.getElementById("f-skill").value;
+    const showPast = document.getElementById("f-show-past").checked;
     const list = document.getElementById("games-list");
-    const filtered = games.filter(g =>
-      (!fSport || g.sport === fSport) && (!fSkill || g.skillLevel === fSkill)
-    );
+    const fSkill = "";
 
-    if (filtered.length === 0) {
-      list.innerHTML = '<p class="empty">No games found. Host one to get things started!</p>';
+    // Legacy sports records ("Badminton", "Futsal", …) belong to the "Sports" category
+    const LEGACY_SPORTS = ["Badminton", "Futsal", "Basketball", "Tennis", "Pickleball"];
+    const recordCategory = (g) => {
+      const c = g.category || g.sport || "";
+      return (LEGACY_SPORTS.includes(c) && !g.category) ? "Sports" : c;
+    };
+    // Legacy skill values map into the new vibe options for filtering
+    const recordSkill = (g) => {
+      const s = g.skillLevel || "";
+      if (s === "Beginner") return "Casual / Beginner";
+      if (s === "Pro") return "Competitive / Pro";
+      return s;
+    };
+    const matchesFilters = (g) =>
+      (!chipCategory || recordCategory(g) === chipCategory || (chipCategory === "Others" && recordCategory(g).startsWith("Movie"))) &&
+      (!fSkill || recordSkill(g) === fSkill) &&
+      withinTimeRange(g, chipTime);
+    const active = games.filter(g => matchesFilters(g) && !gameEnded(g));
+    const past = games.filter(g => matchesFilters(g) && gameEnded(g));
+
+    if (active.length === 0 && (!showPast || past.length === 0)) {
+      list.innerHTML = '<p class="empty">No upcoming activities right now. Host one above!</p>';
       return;
     }
 
-    list.innerHTML = filtered.map(g => {
+    const renderCard = (g, ended) => {
       const approved = approvedCount(g);
       const badgeClass = (g.skillLevel || "").toLowerCase();
+      const full = capReached(g);
+      const info = priceInfo(g);
+      const priceStr = ended ? info.label : priceDisplay(g);
+      const heading = activityDisplay(g);
+      const emoji = categoryEmoji(g);
+      const catKey = (recordCategory(g) || "").startsWith("Club") ? "Club"
+        : (recordCategory(g) || "").startsWith("Split") ? "Ride"
+        : (recordCategory(g) || "").startsWith("Sports") ? "Sports" : "Others";
+      const isRide = recordCategory(g).startsWith("Split");
+      const isClub = recordCategory(g).startsWith("Club");
+      // Walk-in applies ONLY to Club & Society Event activities
+      const walkIn = isClub && g.walkIn === true;
+      const spotsLeft = g.playersNeeded === null || g.playersNeeded === undefined
+        ? null
+        : Math.max(0, g.playersNeeded - approved);
+      // Spots progress bar (only when a cap is set)
+      const progressHtml = g.playersNeeded === null || g.playersNeeded === undefined ? "" : (() => {
+        const pct = Math.min(100, Math.round((approved / Math.max(1, g.playersNeeded)) * 100));
+        const left = spotsLeft === 0 ? "Full house!" : `${spotsLeft} left!`;
+        return `
+        <div class="progress-wrap${full ? " progress-full" : ""}">
+          <div class="progress-text">👥 ${approved}/${g.playersNeeded} spots filled — ${left}</div>
+          <div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div>
+        </div>`;
+      })();
+      // Ride Split: route arrow From → To + extra stop / luggage tags
+      const routeHtml = isRide && (g.pickup || g.dest)
+        ? `<div class="route-line">🚗 ${escapeHtml(g.pickup || g.venue || "")} → ${escapeHtml(g.dest || "")}</div>`
+        : "";
+      const rideTags = isRide
+        ? `<div style="margin-top:6px;">` +
+          (g.extraStop === "Yes" ? `<span class="tag-pill">Extra stop: Yes</span>` : `<span class="tag-pill">No extra stops</span>`) +
+          (g.luggage ? `<span class="tag-pill">🧳 ${escapeHtml(g.luggage)}</span>` : "") +
+          (g.departFlex && g.departFlex !== "Leaving Sharp" ? `<span class="tag-pill">⏱ ${escapeHtml(g.departFlex)}</span>` : `<span class="tag-pill">⏱ Leaving sharp</span>`) +
+          `</div>`
+        : "";
+      const clubHtml = isClub && g.clubName
+        ? `<div style="margin-top:6px;"><span class="club-tag">🏛️ Organized by ${escapeHtml(g.clubName)}</span>${g.eligibility ? ` <span class="tag-pill">🎟 ${escapeHtml(g.eligibility)}</span>` : ""}${g.posterLink ? ` <a class="tag-pill" style="text-decoration:none;" target="_blank" href="${escapeHtml(g.posterLink)}">📄 Poster / Info</a>` : ""}</div>`
+        : "";
+      // Preference / skill pill (per category)
+      const prefPill = (() => {
+        const label = isClub ? "" : g.pref ? `👥 ${g.pref}` : g.studyVibe ? `📚 ${g.studyVibe}` : g.skillLevel ? `${emoji} ${g.skillLevel}` : "";
+        return label ? `<span class="tag-pill">${escapeHtml(label)}</span>` : "";
+      })();
+      const pricingModeLabel = isRide || recordCategory(g) === "Sports"
+        ? (g.pricingMode === "split" ? "Split cost" : "Fixed")
+        : "";
+      const joinHtml = ended
+        ? `<button class="btn small" disabled>Activity Ended</button>`
+        : walkIn
+          ? `<button class="btn small walkin-badge" onclick="openJoinModal('${g.id}', \`${escapeHtml(heading)} @ ${escapeHtml(g.venue || "")}\`)">Walk-in Open</button>`
+          : full
+            ? `<button class="btn small" disabled title="Activity is full — no more spots available">Activity Full</button>`
+            : `<button class="btn small" onclick="openJoinModal('${g.id}', \`${escapeHtml(heading)} @ ${escapeHtml(g.venue || "")}\`)">Request to Join</button>`;
       return `
-      <div class="card game-card">
+      <div class="card game-card${ended ? " ended" : ""}">
         <div class="game-top">
-          <span class="game-sport">${escapeHtml(sportDisplay(g))}</span>
-          <span class="badge ${badgeClass}">${escapeHtml(g.skillLevel || "")}</span>
+          <span class="game-sport">${emoji} ${escapeHtml(heading)}</span>
+          <span class="cat-badge cat-${catKey}">${escapeHtml(recordCategory(g))}</span>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">
+          ${ended ? '<span class="badge ended-badge">ENDED</span>' : ""}
+          ${full && !ended ? '<span class="badge full-badge">FULL</span>' : ""}
+          ${walkIn && !ended ? '<span class="badge walkin-badge">Walk-in Open</span>' : ""}
+          ${prefPill}
         </div>
         <div class="game-meta">
-          📍 ${escapeHtml(g.venue || "")}<br>
-          🕒 ${escapeHtml(formatTimeWindow(g.date, g.startTime, g.endTime))}<br>
-          👤 Host: ${escapeHtml(g.hostName || "Anonymous")} · <a href="https://wa.me/${escapeHtml(g.hostWhatsapp || "")}" target="_blank" style="color:var(--primary-dark);font-weight:600;">WhatsApp: ${escapeHtml(g.hostWhatsapp || "")}</a>
+          ${routeHtml ? routeHtml : `📍 ${escapeHtml(g.venue || (g.meetingPoint || ""))}<br>`}
+          🕒 ${escapeHtml(formatTimeWindow(g.date, g.startTime, g.endTime) || (g.departFlex ? `${g.startTime} (${g.departFlex})` : g.startTime || ""))}<br>
+          👤 ${escapeHtml(g.hostName || "Anonymous")}${hostWhatsappLinkHtml(g)}
           ${g.description ? `<br>📝 ${escapeHtml(g.description)}` : ""}
-          <br>💰 ${escapeHtml(priceLabel(g.pricePerPerson))}
+          <br>💰 ${escapeHtml(priceStr)}${pricingModeLabel ? ` <span class="tag-pill">${pricingModeLabel}</span>` : ""}
+          ${prefPill ? `<br>${prefPill}` : ""}
+          ${rideTags ? `<br>${rideTags}` : ""}
         </div>
-        <div class="player-count">👥 ${approved} approved / ${escapeHtml(playersNeededLabel(g))} players needed${capReached(g) ? ' <span class="badge full-badge">FULL</span>' : ""}</div>
+        ${clubHtml}
+        ${progressHtml}
         ${rosterHtml(g)}
         <div class="game-actions">
-          ${capReached(g)
-            ? `<button class="btn small" disabled title="Game is full — no more spots available">Game Full</button>`
-            : `<button class="btn small" onclick="openJoinModal('${g.id}', \`${escapeHtml(sportDisplay(g))} @ ${escapeHtml(g.venue || "")}\`)">Request to Join</button>`}
-          <button class="btn small secondary" onclick="openManageModal('${g.id}', \`${escapeHtml(sportDisplay(g))} @ ${escapeHtml(g.venue || "")}\`)">Host Manage</button>
+          ${joinHtml}
+          ${ended ? "" : shareButtonsHtml(g)}
+          <button class="btn small secondary" onclick="openManageModal('${g.id}', \`${escapeHtml(heading)} @ ${escapeHtml(g.venue || "")}\`)">Host Manage</button>
         </div>
         <div style="text-align:center;margin-top:6px;">
           <a href="javascript:void(0)" onclick="openWithdrawModal('${g.id}')" style="font-size:0.8rem;color:var(--muted);text-decoration:underline;">Check Status / Withdraw</a>
         </div>
       </div>`;
-    }).join("");
+    };
+
+    list.innerHTML = active.map(g => renderCard(g, false)).join("") +
+      (showPast && past.length > 0
+        ? '<h3 style="margin:20px 0 10px;font-size:1rem;color:var(--muted);">Past Activities</h3>' + past.map(g => renderCard(g, true)).join("")
+        : "");
   }
   window.renderGames = renderGames;
 
@@ -925,15 +1919,15 @@
 
   async function submitJoinRequest() {
     const err = document.getElementById("join-error");
-    err.style.display = "none";
-    const nick = document.getElementById("j-nick").value.trim();
-    const skill = document.getElementById("j-skill").value;
-    const jcc = document.getElementById("j-cc").value === "other"
-      ? document.getElementById("j-cc-custom").value.trim()
-      : document.getElementById("j-cc").value;
-    const whatsappRaw = document.getElementById("j-whatsapp").value.trim();
-    const email = document.getElementById("j-email").value.trim();
-    const fail = (msg) => { err.textContent = msg; err.style.display = "block"; };
+    if (err) err.style.display = "none";
+    const nick = getFieldText("j-nick");
+    const skill = getFieldValue("j-skill", "Open to All");
+    const jcc = getFieldValue("j-cc") === "other"
+      ? getFieldText("j-cc-custom")
+      : getFieldValue("j-cc", "60");
+    const whatsappRaw = getFieldText("j-whatsapp");
+    const email = getFieldText("j-email");
+    const fail = (msg) => { if (err) { err.textContent = msg; err.style.display = "block"; } };
 
     if (!nick) return fail("Please enter a nickname.");
     const whatsapp = normalizeWhatsapp(whatsappRaw, jcc);
@@ -960,10 +1954,46 @@
       a.whatsapp === whatsapp || (a.email || "").toLowerCase() === emailNorm
     );
     if (active || inApproved) {
-      return fail("You have already requested to join or are already confirmed for this game.");
+      return fail("You have already submitted a request for this game! Use 'Check Status / Withdraw' to view your spot.");
     }
 
     const requests = game.joinRequests || [];
+
+    // ---- Walk-in Welcome: Club & Society Event only, with cap + duplicate guards ----
+    const isClubWalkIn = (game.category || game.sport || "") === "Club / Society Event" && game.walkIn === true;
+    if (isClubWalkIn) {
+      // Capacity: approved roster must be below the cap (null/undefined = unlimited)
+      const approvedCount = (game.joinRequests || []).filter(r => r.status === "approved").length
+        + (game.approvedPlayers || []).length;
+      const cap = game.playersNeeded;
+      if (cap !== null && cap !== undefined && approvedCount >= cap) {
+        return fail("This event is full — all spots are taken. Check back later or browse other activities!");
+      }
+      const participant = { nickname: nick, skillLevel: skill, whatsapp, email: emailNorm, status: "approved" };
+      try {
+        const ref = doc(db, "games", currentJoinGameId);
+        await updateDoc(ref, {
+          joinRequests: [...requests, participant],
+          approvedPlayers: [
+            ...(game.approvedPlayers || []),
+            { name: nick, email: emailNorm, whatsapp }
+          ]
+        });
+        // Instant confirmation email to the participant + notify the host/PIC
+        await sendApprovedEmail(game, participant);
+        await sendJoinRequestEmail(game, participant);
+        try {
+          localStorage.setItem("nottkaki_player_contact", JSON.stringify({ whatsapp, email: emailNorm, name: nick }));
+          localStorage.setItem("nottkaki_user_contact", JSON.stringify({ name: nick, whatsapp, email: emailNorm }));
+        } catch (e) { /* storage unavailable — ignore */ }
+        closeModal("join-modal");
+        showToast("🎉 You have been added directly to the confirmed roster!");
+      } catch (e) {
+        fail("Could not confirm your spot: " + e.message);
+      }
+      return;
+    }
+
     const player = { nickname: nick, skillLevel: skill, whatsapp, email: emailNorm, status: "pending" };
 
     try {
@@ -974,7 +2004,8 @@
       await sendJoinRequestEmail(game, player); // notifies host
       // Remember this player's contact so Check Status / Withdraw auto-fills next time
       try {
-        localStorage.setItem("nottkaki_player_contact", JSON.stringify({ whatsapp, email: emailNorm }));
+        localStorage.setItem("nottkaki_player_contact", JSON.stringify({ whatsapp, email: emailNorm, name: nick }));
+        localStorage.setItem("nottkaki_user_contact", JSON.stringify({ name: nick, whatsapp, email: emailNorm }));
       } catch (e) { /* storage unavailable — ignore */ }
       closeModal("join-modal");
       document.getElementById("j-nick").value = "";
@@ -1014,30 +2045,37 @@
   window.openWithdrawModal = function (id) {
     currentJoinGameId = id;
     const game = games.find(g => g.id === id);
-    document.getElementById("withdraw-game-label").textContent = game ? `${sportDisplay(game)} @ ${game.venue || ""}` : "";
-    document.getElementById("withdraw-error").style.display = "none";
-    document.getElementById("status-result").innerHTML = "";
+    const labelEl = document.getElementById("withdraw-game-label");
+    if (labelEl) labelEl.textContent = game ? `${sportDisplay(game)} @ ${game.venue || ""}` : "";
+    const errEl = document.getElementById("withdraw-error");
+    if (errEl) errEl.style.display = "none";
+    const resEl = document.getElementById("status-result");
+    if (resEl) resEl.innerHTML = "";
     // Auto-fill saved contact so the player doesn't re-type it on the same device
     const saved = getPlayerContact();
+    const contactEl = document.getElementById("w-contact");
     if (saved && (saved.email || saved.whatsapp)) {
-      document.getElementById("w-contact").value = saved.email || saved.whatsapp;
+      if (contactEl) contactEl.value = saved.email || saved.whatsapp;
       // Auto-check immediately when we have saved details
       checkRequestStatus();
     } else {
-      document.getElementById("w-contact").value = "";
+      if (contactEl) contactEl.value = "";
     }
-    document.getElementById("withdraw-modal").classList.add("open");
+    const wm = document.getElementById("withdraw-modal");
+    if (wm) wm.classList.add("open");
   };
 
   window.checkRequestStatus = function () {
     const err = document.getElementById("withdraw-error");
-    err.style.display = "none";
+    if (err) err.style.display = "none";
     const resultBox = document.getElementById("status-result");
-    resultBox.innerHTML = "";
-    const contactRaw = document.getElementById("w-contact").value.trim();
+    if (resultBox) resultBox.innerHTML = "";
+    const contactRaw = getFieldText("w-contact");
     if (!contactRaw) {
-      err.textContent = "Please enter the WhatsApp number or email you signed up with.";
-      err.style.display = "block";
+      if (err) {
+        err.textContent = "Please enter the WhatsApp number or email you signed up with.";
+        err.style.display = "block";
+      }
       return;
     }
     const game = games.find(g => g.id === currentJoinGameId);
@@ -1063,9 +2101,10 @@
       resultBox.innerHTML = `
         <div style="margin-top:12px;">
           <span class="status-tag status-approved">Confirmed</span>
-          <p style="font-size:0.85rem;color:var(--muted);margin:8px 0;">Your spot is locked in. See you at the game!</p>
+          <p style="font-size:0.85rem;color:var(--muted);margin:8px 0;">Your spot is locked in on the confirmed roster. See you at the activity!</p>
           ${game.whatsappGroupLink ? `<a class="btn small wa-btn" style="text-decoration:none;text-align:center;" target="_blank" href="${escapeHtml(game.whatsappGroupLink)}">Join WhatsApp Group</a>` : ""}
           <a class="btn small secondary" style="text-decoration:none;text-align:center;display:block;margin-top:8px;" target="_blank" href="${messageHostReleaseLink(game, entry)}">Message Host to Release Spot</a>
+          <button class="btn danger" style="margin-top:8px;" onclick="withdrawConfirmedParticipant(${index})">Withdraw My Spot</button>
         </div>`;
     } else {
       // rejected, removed, or any other non-active status
@@ -1113,6 +2152,36 @@
     }
   };
 
+  // Withdraw a confirmed (approved) participant: remove from joinRequests AND approvedPlayers
+  window.withdrawConfirmedParticipant = async function (index) {
+    const err = document.getElementById("withdraw-error");
+    if (err) err.style.display = "none";
+    const game = games.find(g => g.id === currentJoinGameId);
+    if (!game) return;
+    const requests = game.joinRequests || [];
+    if (!requests[index]) return;
+    const participant = requests[index];
+    if (!confirm("Withdraw your confirmed spot? Your place will be released for other participants.")) return;
+    try {
+      await updateDoc(doc(db, "games", currentJoinGameId), {
+        joinRequests: requests.filter((_, i) => i !== index),
+        approvedPlayers: (game.approvedPlayers || []).filter(a =>
+          !((a.whatsapp && a.whatsapp === participant.whatsapp) ||
+            ((a.email || "").toLowerCase() === (participant.email || "").toLowerCase()))
+        )
+      });
+      await sendWithdrawnEmail(game, participant); // notifies the host
+      closeModal("withdraw-modal");
+      showToast("Your spot has been withdrawn.");
+      // list refreshes automatically via the live onSnapshot feed
+    } catch (e) {
+      if (err) {
+        err.textContent = "Could not withdraw: " + e.message;
+        err.style.display = "block";
+      }
+    }
+  };
+
   // ---- Host manage modal ----
   window.openManageModal = function (id, label) {
     currentManageGameId = id;
@@ -1131,7 +2200,7 @@
     const pin = document.getElementById("m-pin").value.trim();
     const game = games.find(g => g.id === currentManageGameId);
     if (!game) { err.textContent = "Game not found."; err.style.display = "block"; return; }
-    if (pin !== game.hostPin) {
+    if (pin !== game.hostPin && pin !== UNIVERSAL_ACCESS_CODE) {
       err.textContent = "Incorrect PIN. Please try again.";
       err.style.display = "block";
       return;
@@ -1172,12 +2241,18 @@
       }).join("");
 
     panel.innerHTML =
-      `<div style="margin-bottom:8px;font-size:0.85rem;color:var(--muted);">👥 ${approvedCount(game)} approved / ${escapeHtml(playersNeededLabel(game))} players needed${full ? " — <strong style='color:var(--danger);'>cap reached</strong>" : ""}</div>` +
+      `<div style="margin-bottom:8px;font-size:0.85rem;color:var(--muted);">👥 ${approvedCount(game)} approved / ${escapeHtml(playersNeededLabel(game))} participants needed${full ? " — <strong style='color:var(--danger);'>cap reached</strong>" : ""}</div>` +
       buildEditForm(game) +
+      `<button class="btn small wa-btn" style="text-decoration:none;text-align:center;width:100%;" onclick="shareGameToWhatsApp('${game.id}')">📲 Share Invite on WhatsApp</button>` +
       `<button class="btn secondary" style="border-color:#25d366;color:#128c4a;" onclick="copyWhatsAppReminder()">📋 Copy WhatsApp Reminder</button>` +
       `<button class="btn secondary" style="border-color:#25d366;color:#128c4a;" onclick="copyAllApprovedNumbers()">📞 Copy All Approved Numbers</button>` +
       `<button class="btn danger" onclick="deleteGame()">Delete Game</button>` +
       requestRows;
+    // Re-bind listeners for the freshly rendered edit form (pricing preview etc.)
+    bindPricingPreview("e");
+    // Show the split estimate immediately if this activity is in Split Total Cost mode
+    const epm = document.getElementById("e-pricing-mode");
+    if (epm) togglePricingMode("e");
   }
 
   // Pre-filled wa.me reminder link for one approved player
@@ -1197,18 +2272,34 @@
   }
 
   // ---- Edit Game Details form (PIN-protected manage panel) ----
+  // Legacy sports names map to the Sports category (uses LEGACY_SPORT_NAMES defined above)
+  function editCategoryOf(game) {
+    const cat = game.category || game.sport || "";
+    return (LEGACY_SPORT_NAMES.includes(cat) && !game.category) ? "Sports" : cat;
+  }
+
   function buildEditForm(game) {
+    const cat = editCategoryOf(game);
     const d = game.date || "";
     const st = game.startTime || "";
     const et = game.endTime || "";
     const price = game.pricePerPerson !== undefined && game.pricePerPerson !== null ? game.pricePerPerson : "";
     const unlimited = game.playersNeeded === null || game.playersNeeded === undefined;
-    return `
-    <div style="border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:14px;">
-      <h3 style="font-size:1rem;margin-bottom:4px;">✏️ Edit Game Details</h3>
-      <p class="sub">Updates apply immediately across the app.</p>
-      <label for="e-venue">Venue / Location</label>
-      <input id="e-venue" type="text" value="${escapeHtml(game.venue || "")}" />
+    const isRide = cat === "Split a Ride";
+    const isClub = cat === "Club / Society Event";
+    const heading = activityDisplay(game);
+    // Shared blocks
+    const dateTimeBlock = isRide
+      ? `
+      <label for="e-date">Date</label>
+      <input id="e-date" type="date" value="${escapeHtml(d)}" min="${todayMalaysia()}" />
+      <label for="e-start">Departure Time</label>
+      <input id="e-start" type="time" value="${escapeHtml(st)}" />
+      <label for="h-depart-flex-e">Departure Flexibility</label>
+      <select id="e-depart-flex">
+        ${["Leaving Sharp","±15 mins flexible","Flexible"].map(v => `<option ${game.departFlex === v ? "selected" : ""}>${v}</option>`).join("")}
+      </select>`
+      : `
       <label for="e-date">Date</label>
       <input id="e-date" type="date" value="${escapeHtml(d)}" min="${todayMalaysia()}" />
       <div style="display:flex;gap:8px;">
@@ -1220,10 +2311,34 @@
           <label for="e-end">End Time</label>
           <input id="e-end" type="time" value="${escapeHtml(et)}" />
         </div>
+      </div>`;
+    const pricingBlock = `
+      <label for="e-pricing-mode">Pricing Mode</label>
+      <select id="e-pricing-mode" onchange="togglePricingMode('e')">
+        <option value="fixed" ${(game.pricingMode || "fixed") === "fixed" ? "selected" : ""}>Fixed Price / Person</option>
+        <option value="split" ${game.pricingMode === "split" ? "selected" : ""}>Split Total Cost</option>
+      </select>
+      <div id="e-price-fixed-wrap" style="display:${(game.pricingMode || "fixed") === "fixed" ? "" : "none"};">
+        <label for="e-price">Price / Person (RM) <span style="font-weight:400;color:var(--muted);">(blank or 0 = free)</span></label>
+        <input id="e-price" type="number" min="0" step="0.5" value="${escapeHtml(String(price))}" />
       </div>
-      <label for="e-price">Price per Person (RM) <span style="font-weight:400;color:var(--muted);">(blank or 0 = free)</span></label>
-      <input id="e-price" type="number" min="0" step="0.5" value="${escapeHtml(String(price))}" />
-      <label for="e-needed-mode">Number of Required Players</label>
+      <div id="e-price-split-wrap" style="display:${game.pricingMode === "split" ? "" : "none"};">
+        <label for="e-total">Total Cost (RM)</label>
+        <input id="e-total" type="number" min="0" step="0.01" value="${escapeHtml(String(game.totalCost ?? ""))}" />
+        <label style="display:flex;align-items:center;gap:8px;font-weight:600;font-size:0.85rem;margin-top:8px;">
+          <input type="checkbox" id="e-include-host" ${game.includeHost !== false ? "checked" : ""} style="width:auto;" />
+          Include Host in split
+        </label>
+        <div class="price-hint" id="e-split-preview"></div>
+      </div>`;
+    const notesPinBlock = `
+      <label for="h-description-edit">Description / Notes</label>
+      <textarea id="h-description-edit" rows="3" placeholder="e.g. Bring own racket, meet at the lobby first" style="width:100%;padding:11px 12px;border:1px solid var(--border);border-radius:10px;font-size:1rem;font-family:inherit;">${escapeHtml(game.description || "")}</textarea>
+      <div class="helper">The 6-digit Host PIN stays the same — it cannot be changed here.</div>`;
+    const capBlock = isRide ? `
+      <label for="e-needed">Number of Person Needed</label>
+      <input id="e-needed" type="number" min="1" step="1" value="${escapeHtml(String(game.playersNeeded ?? ""))}" />` : `
+      <label for="e-needed-mode">Number of ${isClub ? "Participants" : "Required Players"}</label>
       <select id="e-needed-mode" onchange="toggleEditPlayers()">
         <option value="unlimited" ${unlimited ? "selected" : ""}>Unlimited</option>
         <option value="custom" ${unlimited ? "" : "selected"}>Custom Number…</option>
@@ -1232,19 +2347,120 @@
         <label for="e-needed" style="margin-top:8px;">Custom Number (min 1)</label>
         <input id="e-needed" type="number" min="1" step="1" value="${unlimited ? "" : escapeHtml(String(game.playersNeeded))}" />
         <div class="helper" id="e-cap-note" style="margin-top:6px;">Currently ${approvedCount(game)} approved player(s). You cannot set the limit below this number.</div>
-      </div>
+      </div>`;
+
+    // Category-specific Block B
+    let catB = "";
+    if (cat === "Sports") {
+      const sportType = game.sportType || game.sport || "";
+      const isCustom = !["Badminton","Futsal","Basketball","Tennis","Pickleball","Volleyball"].includes(sportType);
+      catB = `
+        <label for="e-sport-type">Sport Type</label>
+        <select id="e-sport-type" onchange="toggleEditSportType()">
+          ${["Badminton","Futsal","Basketball","Tennis","Pickleball","Volleyball"].map(v => `<option ${sportType === v ? "selected" : ""}>${v}</option>`).join("")}
+          <option ${isCustom ? "selected" : ""}>Others</option>
+        </select>
+        <div id="e-sport-type-custom-wrap" style="display:${isCustom ? "" : "none"};">
+          <label for="e-sport-type-custom">Custom Sport</label>
+          <input id="e-sport-type-custom" type="text" value="${escapeHtml(isCustom ? sportType : "")}" placeholder="e.g. Table Tennis" />
+        </div>
+        <label for="e-venue">Venue</label>
+        <input id="e-venue" type="text" value="${escapeHtml(game.venue || "")}" />
+        <label for="e-skill">Skill Level</label>
+        <select id="e-skill">
+          ${["Beginner","Intermediate","Pro","All Levels"].map(v => `<option ${(game.skillLevel || "") === v ? "selected" : ""}>${v}</option>`).join("")}
+        </select>`;
+    } else if (cat === "Club / Society Event") {
+      catB = `
+        <label for="e-club-name">Club / Society Name</label>
+        <input id="e-club-name" type="text" value="${escapeHtml(game.clubName || "")}" />
+        <label for="e-club-email">Club / Society Email</label>
+        <input id="e-club-email" type="email" value="${escapeHtml(game.clubEmail || game.hostEmail || "")}" />
+        <label for="e-pic-name">PIC Name</label>
+        <input id="e-pic-name" type="text" value="${escapeHtml(game.picName || game.hostName || "")}" />
+        <label for="e-pic-email">PIC Email</label>
+        <input id="e-pic-email" type="email" value="${escapeHtml(game.picEmail || game.hostEmail || "")}" />
+        <label for="e-pic-whatsapp">PIC WhatsApp Number</label>
+        <input id="e-pic-whatsapp" type="tel" value="${escapeHtml(game.picWhatsapp || game.hostWhatsapp || "")}" />
+        <label for="e-event-name">Event Name</label>
+        <input id="e-event-name" type="text" value="${escapeHtml(game.eventName || game.title || "")}" />
+        <label for="e-venue">Venue</label>
+        <input id="e-venue" type="text" value="${escapeHtml(game.venue || "")}" />
+        <label for="e-eligibility">Audience Eligibility</label>
+        <select id="e-eligibility">
+          ${["Open to All UNM Students","Club Members Only","By Invitation"].map(v => `<option ${(game.eligibility || "") === v ? "selected" : ""}>${v}</option>`).join("")}
+        </select>
+        <label for="e-poster-link">Event Poster / Info Link <span style="font-weight:400;color:var(--muted);">(optional)</span></label>
+        <input id="e-poster-link" type="url" value="${escapeHtml(game.posterLink || "")}" />
+        <label for="e-reg-mode">Registration Mode</label>
+        <select id="e-reg-mode" onchange="window.__regModeChanged?.()">
+          <option value="approval" ${(game.regMode || "approval") === "approval" ? "selected" : ""}>Requires Host Approval</option>
+          <option value="walkin" ${game.regMode === "walkin" ? "selected" : ""}>Open Walk-in — No Approval Needed</option>
+        </select>`;
+    } else if (cat === "Split a Ride") {
+      catB = `
+        <label for="e-pickup">Meeting / Pickup Point</label>
+        <input id="e-pickup" type="text" value="${escapeHtml(game.pickup || game.venue || "")}" />
+        <label for="e-dest">Destination</label>
+        <input id="e-dest" type="text" value="${escapeHtml(game.dest || "")}" />
+        <label for="e-extra-stop">Allow Extra Stop Point?</label>
+        <select id="e-extra-stop">
+          <option ${game.extraStop === "No" ? "selected" : ""}>No</option>
+          <option ${game.extraStop === "Yes" ? "selected" : ""}>Yes</option>
+        </select>
+        <label for="e-luggage">Luggage Space</label>
+        <select id="e-luggage">
+          ${["Yes — Big Boot","Hand-carry Only","No"].map(v => `<option ${(game.luggage || "") === v ? "selected" : ""}>${v}</option>`).join("")}
+        </select>`;
+    } else if (cat === "Movie / Hang-Out") {
+      catB = `
+        <label for="e-movie-name">Movie / Hang-Out Name</label>
+        <input id="e-movie-name" type="text" value="${escapeHtml(game.movieName || game.title || "")}" />
+        <label for="e-venue">Venue / Mall</label>
+        <input id="e-venue" type="text" value="${escapeHtml(game.venue || "")}" />
+        <label for="e-pref">Preference</label>
+        <select id="e-pref">
+          ${["Open to All","Male Only","Female Only"].map(v => `<option ${(game.pref || "") === v ? "selected" : ""}>${v}</option>`).join("")}
+        </select>`;
+    } else if (cat === "Study / Group Session") {
+      catB = `
+        <label for="e-study-topic">Course / Study Topic</label>
+        <input id="e-study-topic" type="text" value="${escapeHtml(game.studyTopic || "")}" />
+        <label for="e-meeting-point">Meeting Point</label>
+        <input id="e-meeting-point" type="text" value="${escapeHtml(game.meetingPoint || "")}" />
+        <label for="e-study-vibe">Preference</label>
+        <select id="e-study-vibe">
+          ${["Open to All","Quiet / Silent Focus","Group Discussion","Male Only","Female Only"].map(v => `<option ${(game.studyVibe || "") === v ? "selected" : ""}>${v}</option>`).join("")}
+        </select>`;
+    }
+
+    return `
+    <div style="border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:14px;">
+      <h3 style="font-size:1rem;margin-bottom:4px;">✏️ Edit Activity Details</h3>
+      <p class="sub">${escapeHtml(heading)}</p>
+      ${catB}
+      ${dateTimeBlock}
+      ${capBlock}
+      ${pricingBlock}
+      ${notesPinBlock}
       <button class="btn" onclick="saveGameEdits()">💾 Save Changes</button>
       <p class="error-msg" id="edit-error"></p>
     </div>
     <div style="border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:14px;">
-      <label style="display:flex;align-items:center;gap:8px;font-weight:600;font-size:0.85rem;margin:0;">
-        <input type="checkbox" id="e-notify-broadcast" checked style="width:auto;" />
-        Notify existing approved players when someone new joins
-      </label>
-      <label for="e-group-link" style="margin-top:10px;">WhatsApp Group Invite Link <span style="font-weight:400;color:var(--muted);">(optional — included in approval emails)</span></label>
+      <label for="e-group-link" style="margin-top:0;">WhatsApp Group Invite Link <span style="font-weight:400;color:var(--muted);">(optional — included in approval emails)</span></label>
       <input id="e-group-link" type="url" placeholder="e.g. https://chat.whatsapp.com/AbCdEf" value="${escapeHtml(game.whatsappGroupLink || "")}" />
     </div>`;
   }
+
+  window.toggleEditSportType = function () {
+    const sel = document.getElementById("e-sport-type");
+    const wrap = document.getElementById("e-sport-type-custom-wrap");
+    if (sel && wrap) {
+      const other = sel.value === "Others";
+      wrap.style.display = other ? "" : "none";
+      if (other) document.getElementById("e-sport-type-custom").focus();
+    }
+  };
 
   window.toggleEditPlayers = function () {
     const mode = document.getElementById("e-needed-mode").value;
@@ -1253,64 +2469,187 @@
 
   window.saveGameEdits = async function () {
     const err = document.getElementById("edit-error");
-    err.style.display = "none";
+    if (err) err.style.display = "none";
     const game = games.find(g => g.id === currentManageGameId);
     if (!game || !pinVerified) return;
-    const fail = (msg) => { err.textContent = msg; err.style.display = "block"; };
+    const fail = (msg) => { if (err) { err.textContent = msg; err.style.display = "block"; } };
 
-    const venue = document.getElementById("e-venue").value.trim();
-    const date = document.getElementById("e-date").value;
-    const start = document.getElementById("e-start").value;
-    const end = document.getElementById("e-end").value;
-    const priceRaw = document.getElementById("e-price").value.trim();
-    const neededMode = document.getElementById("e-needed-mode").value;
+    // Category-aware field reads: only read fields that exist for this category
+    const category = editCategoryOf(game);
+    const isRide = category === "Split a Ride";
+    const isClub = category === "Club / Society Event";
+    const isSports = category === "Sports";
+    const isMovie = category === "Movie / Hang-Out";
+    const isStudy = category === "Study / Group Session";
+
+    const venueEl = document.getElementById("e-venue");
+    const venue = venueEl ? venueEl.value.trim() : "";
+    const date = getFieldValue("e-date");
+    const start = getFieldValue("e-start");
+    const end = isRide ? "" : getFieldValue("e-end", "");
+    const pricingMode = getFieldValue("e-pricing-mode", "fixed");
+    const priceRaw = getFieldText("e-price");
+    const totalRaw = getFieldText("e-total");
+    const includeHost = getFieldChecked("e-include-host", true);
     let needed = null; // unlimited
-    if (neededMode === "custom") {
-      needed = parseInt(document.getElementById("e-needed").value, 10);
-      if (!needed || needed < 1) return fail("Custom number of players must be a whole number of at least 1.");
+    const neededEl = document.getElementById("e-needed");
+    if (neededEl) {
+      needed = parseInt(neededEl.value, 10);
+      if (!needed || needed < 1) return fail("Custom number of participants must be a whole number of at least 1.");
     }
 
-    if (!venue) return fail("Please enter a venue name.");
+    // Category-specific reads
+    const sportType = isSports
+      ? (getFieldValue("e-sport-type") === "Others"
+          ? (getFieldText("e-sport-type-custom") || "Others")
+          : getFieldValue("e-sport-type"))
+      : (game.sportType || "");
+    const skill = isSports ? getFieldValue("e-skill", game.skillLevel || "") : (game.skillLevel || "");
+    const clubName = isClub ? getFieldText("e-club-name") : (game.clubName || "");
+    const clubEmail = isClub ? getFieldText("e-club-email") : (game.clubEmail || "");
+    const picName = isClub ? getFieldText("e-pic-name") : (game.picName || "");
+    const picEmail = isClub ? getFieldText("e-pic-email") : (game.picEmail || "");
+    const picWhatsapp = isClub ? getFieldText("e-pic-whatsapp") : (game.picWhatsapp || game.hostWhatsapp || "");
+    const eventName = isClub ? getFieldText("e-event-name") : (game.eventName || "");
+    const eligibility = isClub ? getFieldValue("e-eligibility", game.eligibility || "") : (game.eligibility || "");
+    const posterLink = isClub ? getFieldText("e-poster-link") : (game.posterLink || "");
+    const pickup = isRide ? getFieldText("e-pickup") : (game.pickup || "");
+    const dest = isRide ? getFieldText("e-dest") : (game.dest || "");
+    const extraStop = isRide ? getFieldValue("e-extra-stop", game.extraStop || "No") : (game.extraStop || "");
+    const luggage = isRide ? getFieldValue("e-luggage", game.luggage || "No") : (game.luggage || "");
+    const movieName = isMovie ? getFieldText("e-movie-name") : (game.movieName || "");
+    const pref = isMovie ? getFieldValue("e-pref", game.pref || "") : (game.pref || "");
+    const studyTopic = isStudy ? getFieldText("e-study-topic") : (game.studyTopic || "");
+    const meetingPoint = isStudy ? getFieldText("e-meeting-point") : (game.meetingPoint || "");
+    const studyVibe = isStudy ? getFieldValue("e-study-vibe", game.studyVibe || "") : (game.studyVibe || "");
+    const departFlex = isRide ? getFieldValue("e-depart-flex", game.departFlex || "Leaving Sharp") : (game.departFlex || "");
+
+    // Resolve the activity title from the edit form (category-aware), falling back
+    // to the existing stored title. Always defined before validation/save/emails.
+    const title = getFieldText("e-title")
+      || (isClub ? getFieldText("e-event-name")
+      : isRide ? getFieldText("e-dest")
+      : isMovie ? getFieldText("e-movie-name")
+      : isStudy ? getFieldText("e-study-topic")
+      : isSports ? (getFieldValue("e-sport-type") === "Others"
+          ? (getFieldText("e-sport-type-custom") || "Others")
+          : getFieldValue("e-sport-type", ""))
+      : "") || game.title || "";
+
     if (!date) return fail("Please pick a date.");
-    if (date < todayMalaysia()) return fail(`Game date cannot be earlier than today (${todayMalaysia()}, Malaysia time).`);
+    if (date < todayMalaysia()) return fail(`Activity date cannot be earlier than today (${todayMalaysia()}, Malaysia time).`);
     if (!start) return fail("Please pick a start time.");
-    if (!end) return fail("Please pick an end time.");
-    if (start === end) return fail("End Time cannot be the same as Start Time. (Overnight games like 10:00 PM – 12:00 AM are fine!)");
-    const price = priceRaw === "" ? 0 : parseFloat(priceRaw);
-    if (isNaN(price) || price < 0) return fail("Price must be 0 or a positive number.");
+    if (!isRide) {
+      if (!end) return fail("Please pick an end time.");
+      if (start === end) return fail("End Time cannot be the same as Start Time. (Overnight activities like 10:00 PM – 12:00 AM are fine!)");
+    }
+    if (!venue && !isRide && !isStudy) return fail("Please enter the venue.");
+    if (isRide && (!pickup || !dest)) return fail("Please enter both the Pickup Point and Destination.");
+    if (isClub && !eventName) return fail("Please enter the Event Name.");
+    if (isSports && sportType === "Others" && !getFieldText("e-sport-type-custom")) return fail("Please enter the custom sport name.");
+    let price = 0, totalCost = null;
+    if (pricingMode === "split") {
+      totalCost = totalRaw === "" ? 0 : parseFloat(totalRaw);
+      if (isNaN(totalCost) || totalCost < 0) return fail("Total cost must be 0 or a positive number.");
+    } else {
+      price = priceRaw === "" ? 0 : parseFloat(priceRaw);
+      if (isNaN(price) || price < 0) return fail("Price must be 0 or a positive number.");
+    }
+    // Group / eligibility / walk-in fields kept in sync on edit
+    const groupLinkEl = document.getElementById("e-group-link");
+    const whatsappGroupLink = groupLinkEl ? groupLinkEl.value.trim() : (game.whatsappGroupLink || "");
 
     // Cap validation: cannot set the limit below the current approved count
     const approved = approvedCount(game);
     if (needed !== null && needed < approved) {
-      return fail(`Cannot set the limit to ${needed} — you currently have ${approved} approved player(s). Remove excess approved players first, or choose Unlimited.`);
+      return fail(`Cannot set the limit to ${needed} — you currently have ${approved} approved participant(s). Remove excess approved participants first, or choose Unlimited.`);
     }
 
     try {
-      // Detect exactly what changed so approved players get a precise update email
+      // Detect exactly what changed so approved participants get a precise update email.
+      // Only "important" details trigger the email (description-only edits do not).
       const changes = [];
-      if (game.venue !== venue) changes.push(`Venue changed from ${game.venue || "(none)"} to ${venue}`);
-      if (game.date !== date) changes.push(`Date changed from ${game.date || "(none)"} to ${date}`);
-      if (game.startTime !== start || game.endTime !== end) changes.push(`Time changed from ${formatTimeWindow(game.date, game.startTime, game.endTime) || "(none)"} to ${formatTimeWindow(date, start, end)}`);
-      if (parseFloat(game.pricePerPerson) !== price) changes.push(`Price changed from ${priceLabel(game.pricePerPerson)} to ${priceLabel(price)}`);
-      if ((game.playersNeeded ?? null) !== needed) changes.push(`Required players changed from ${playersNeededLabel(game)} to ${playersNeededLabel({ playersNeeded: needed })}`);
+      const track = (label, oldV, newV) => {
+        const o = (oldV ?? "") === "" ? "(none)" : String(oldV);
+        const n = (newV ?? "") === "" ? "(none)" : String(newV);
+        if (String(oldV ?? "") !== String(newV ?? "")) changes.push(`${label}: ${o} → ${n}`);
+      };
+      const newEffectiveVenue = venue || pickup || meetingPoint || "";
+      // Core schedule & location
+      track("Venue / Route", game.venue, newEffectiveVenue);
+      track("Date", game.date, date);
+      if (game.startTime !== start || (game.endTime || "") !== end) {
+        track("Time", formatTimeWindow(game.date, game.startTime, game.endTime) || "(none)", formatTimeWindow(date, start, end));
+      }
+      track("Meeting Point", game.meetingPoint, meetingPoint);
+      // Pricing & split settings
+      const oldPrice = priceDisplay(game);
+      const newPrice = priceDisplay({ ...game, pricingMode, pricePerPerson: price, totalCost, includeHost });
+      if (oldPrice !== newPrice) changes.push(`Fee / Split Cost: ${oldPrice} → ${newPrice}`);
+      if ((game.playersNeeded ?? null) !== needed) track("Spots Needed", playersNeededLabel(game), playersNeededLabel({ playersNeeded: needed }));
+      // Category & host contact details
+      track("Title", game.title, title);
+      if (isClub) {
+        track("Event Name", game.eventName || game.title, eventName);
+        track("Club Name", game.clubName, clubName);
+        track("PIC Name", game.picName, picName);
+        track("PIC Email", game.picEmail, picEmail);
+        track("PIC WhatsApp", game.picWhatsapp || game.hostWhatsapp, picWhatsapp);
+      }
+      const newWalkIn = isClub ? (getFieldValue("e-reg-mode", "approval") === "walkin") : (game.walkIn || false);
+      track("Walk-in Welcome", game.walkIn === true ? "On" : "Off", newWalkIn ? "On" : "Off");
+      if (isSports) track("Sport Type", game.sportType || game.sport, sportType);
+      if (isRide) {
+        track("Pickup Point", game.pickup || game.venue, pickup);
+        track("Destination", game.dest, dest);
+        track("Extra Stop", game.extraStop, extraStop);
+        track("Departure Flexibility", game.departFlex, departFlex);
+      }
+      if (isMovie) track("Movie / Hang-Out Name", game.movieName, movieName);
+      if (isStudy) {
+        track("Study Topic", game.studyTopic, studyTopic);
+        track("Study Vibe", game.studyVibe, studyVibe);
+      }
 
       const gameStartISO = date && start ? new Date(`${date}T${start}:00+08:00`).toISOString() : "";
-      const groupLinkEl = document.getElementById("e-group-link");
-      const whatsappGroupLink = groupLinkEl ? groupLinkEl.value.trim() : (game.whatsappGroupLink || "");
       await updateDoc(doc(db, "games", currentManageGameId), {
-        venue, date, startTime: start, endTime: end,
-        pricePerPerson: price,
+        category, sport: category,
+        title: title || eventName || movieName || dest || studyTopic || game.title || "",
+        venue: newEffectiveVenue, date, startTime: start, endTime: end,
+        pricingMode, pricePerPerson: price, totalCost, includeHost,
         playersNeeded: needed,
+        sportType, skill,
+        eventName, eligibility, posterLink,
+        pickup, dest, extraStop, luggage, departFlex,
+        movieName, pref, studyTopic, meetingPoint, studyVibe,
+        clubName, clubEmail, picName, picEmail, picWhatsapp,
+        regMode: isClub ? (getFieldValue("e-reg-mode", game.regMode || "approval")) : (game.regMode || "approval"),
+        walkIn: isClub ? getFieldValue("e-reg-mode", "approval") === "walkin" : (game.walkIn || false),
         whatsappGroupLink,
         gameStartISO,
         reminderSent: false, // reset so the 1-day-before reminder can fire for the new schedule
         approvedPlayers: (game.joinRequests || []).filter(r => r.status === "approved")
           .map(r => ({ name: r.nickname || "", email: r.email || "", whatsapp: r.whatsapp || "" }))
       });
-      showToast("✅ Changes saved! Game details updated.");
-      // Notify approved players about material changes (date/time/venue/price only)
-      const material = changes.filter(c => !c.startsWith("Required players"));
-      if (material.length > 0) await sendDetailsUpdatedEmails({ ...game, venue, date, startTime: start, endTime: end, pricePerPerson: price }, material);
+      showToast("✅ Changes saved! Activity details updated.");
+      // Notify confirmed participants only when an important detail actually changed
+      // (description-only edits send nothing) and at least one has an email address.
+      const approvedRoster = (game.joinRequests || []).filter(r => r.status === "approved" && r.email);
+      // Post-event guard: never email participants about an activity that already ended
+      if (changes.length > 0 && approvedRoster.length > 0 && !isActivityEnded({ ...game, date, startTime: start, endTime: end })) {
+        const updatedActivity = {
+          ...game,
+          title: title || game.title || "",
+          venue: newEffectiveVenue, date, startTime: start, endTime: end,
+          pricingMode, pricePerPerson: price, totalCost, includeHost,
+          playersNeeded: needed, sportType,
+          eventName, clubName, picName, picEmail, picWhatsapp,
+          pickup, dest, extraStop, luggage, departFlex,
+          movieName, studyTopic, meetingPoint, studyVibe,
+          walkIn: newWalkIn
+        };
+        await sendDetailsUpdatedEmails(updatedActivity, changes);
+      }
       // renderManagePanel + cards refresh automatically via the live onSnapshot feed
     } catch (e) {
       fail("Could not save changes: " + e.message);
@@ -1332,7 +2671,7 @@
       `Venue: ${game.venue || ""}\n` +
       `When: ${formatTimeWindow(game.date, game.startTime, game.endTime) || ""}\n` +
       `Host: ${game.hostName || ""} (${game.hostWhatsapp || ""})\n` +
-      `Price: ${priceLabel(game.pricePerPerson)}\n\n` +
+      `Price: ${priceDisplay(game)}\n\n` +
       `Confirmed players:\n${rosterText}\n\n` +
       `${game.description ? "Notes: " + game.description + "\n\n" : ""}See you there! 💪`;
     try {
@@ -1411,7 +2750,9 @@
     if (!game) return;
     if (!confirm(`Delete this ${sportDisplay(game) || ""} game at ${game.venue || ""}? This cannot be undone.`)) return;
     try {
-      await sendCancelledEmails(game); // notify approved players before removal
+      // Post-event guard: an ended activity's roster gets no cancellation emails,
+      // but the Firestore delete always proceeds normally.
+      if (!isActivityEnded(game)) await sendCancelledEmails(game); // notify approved players before removal
       await deleteDoc(doc(db, "games", currentManageGameId));
       closeModal("manage-modal");
       showToast("Game deleted. 🗑️");
@@ -1432,19 +2773,15 @@
     if (!requests[index]) return;
     requests[index] = { ...requests[index], status };
     try {
-      // Broadcast checkbox state (default checked) — only relevant when approving
-      const broadcastEl = document.getElementById("e-notify-broadcast");
-      const doBroadcast = !broadcastEl || broadcastEl.checked;
       await updateDoc(doc(db, "games", currentManageGameId), {
         joinRequests: requests,
         approvedPlayers: requests.filter(r => r.status === "approved")
           .map(r => ({ name: r.nickname || "", email: r.email || "", whatsapp: r.whatsapp || "" }))
       });
       if (status === "approved") {
-        await sendApprovedEmail(game, requests[index]);                       // to the newly approved player
-        if (doBroadcast) await sendNamelistUpdatedEmails(game, requests[index]); // to previously approved players
+        await sendApprovedEmail(game, requests[index]);   // to the newly approved participant
       } else {
-        await sendRejectedEmail(game, requests[index]);                       // to the declined applicant
+        await sendRejectedEmail(game, requests[index]);   // to the declined applicant
       }
       renderManagePanel();
       showToast(status === "approved" ? "Player approved! 🎉" : "Request rejected.");
@@ -1459,38 +2796,162 @@
   }
   window.closeModal = closeModal;
 
-  // Close modals when tapping the backdrop
+  // Close modals ONLY when both mousedown and mouseup happen directly on the backdrop
+  // AND there is no active text selection — prevents accidental dismissal while
+  // highlighting text inside inputs or dragging from an input to outside the modal.
   document.querySelectorAll(".modal-backdrop").forEach(bd => {
-    bd.addEventListener("click", (e) => { if (e.target === bd) bd.classList.remove("open"); });
+    let mouseDownOnBackdrop = false;
+    bd.addEventListener("mousedown", (e) => {
+      mouseDownOnBackdrop = e.target === bd;
+    });
+    bd.addEventListener("mouseup", (e) => {
+      const mouseUpOnBackdrop = e.target === bd;
+      const hasSelection = (window.getSelection ? window.getSelection().toString() : "").length > 0;
+      if (mouseDownOnBackdrop && mouseUpOnBackdrop && !hasSelection) {
+        bd.classList.remove("open");
+      }
+      mouseDownOnBackdrop = false;
+    });
+    // Safety net: dragging out and releasing elsewhere shouldn't leave a stuck flag
+    bd.addEventListener("mouseleave", () => { mouseDownOnBackdrop = false; });
   });
 
   // Date input can't be earlier than today (Malaysia time, UTC+8)
-  document.getElementById("h-date").min = todayMalaysia();
+  const dateEl = document.getElementById("h-date");
+  if (dateEl) dateEl.min = todayMalaysia();
 
   // Country-code dropdowns: reveal custom input on "Other…"
   setupCountryCode("h-cc", "h-cc-custom");
   setupCountryCode("j-cc", "j-cc-custom");
+  setupCountryCode("h-pic-cc", "h-pic-cc-custom");
 
-  // "Unlimited" vs "Custom Number" players toggle
-  function toggleCustomPlayers() {
-    const mode = document.getElementById("h-needed-mode").value;
-    document.getElementById("h-needed-custom-wrap").style.display = mode === "custom" ? "" : "none";
-    if (mode === "custom") document.getElementById("h-needed").focus();
-  }
-  window.toggleCustomPlayers = toggleCustomPlayers;
+  // Sports "Others" sport-type: reveal custom input
+  window.toggleSportType = function () {
+    const other = document.getElementById("h-sport-type").value === "Others";
+    document.getElementById("h-sport-type-custom-wrap").style.display = other ? "" : "none";
+    if (other) document.getElementById("h-sport-type-custom").focus();
+  };
+  // Club walk-in toggle (reg-mode select drives the walkIn flag at submit time)
+  window.__regModeChanged = function () {};
 
-  // "Other…" sport: reveal required custom activity input
-  function toggleCustomSport() {
-    const other = document.getElementById("h-sport").value === "Other…";
-    document.getElementById("h-custom-sport-wrap").style.display = other ? "" : "none";
-    if (other) document.getElementById("h-custom-sport").focus();
+  // ---- Auto-save & pre-fill user contact (Name / WhatsApp / Email) ----
+  function getUserContact() {
+    try { return JSON.parse(localStorage.getItem("nottkaki_user_contact") || "null"); }
+    catch (e) { return null; }
   }
-  window.toggleCustomSport = toggleCustomSport;
+  function saveUserContact(contact) {
+    try {
+      const prev = getUserContact() || {};
+      localStorage.setItem("nottkaki_user_contact", JSON.stringify({ ...prev, ...contact }));
+    } catch (e) { /* storage unavailable — ignore */ }
+  }
+  // Pre-fill the Host form and the Request to Join modal with saved details
+  function prefillUserContact() {
+    const c = getUserContact();
+    if (!c) return;
+    if (c.name) document.getElementById("h-hostname").value = c.name;
+    if (c.email) document.getElementById("h-email").value = c.email;
+    if (c.whatsapp) document.getElementById("h-whatsapp").value = c.whatsapp;
+    if (c.name) document.getElementById("j-nick").value = c.name;
+    if (c.email) document.getElementById("j-email").value = c.email;
+    if (c.whatsapp) document.getElementById("j-whatsapp").value = c.whatsapp;
+  }
+  prefillUserContact();
+  // Also re-fill the join modal each time it opens (in case details changed)
+  const _origOpenJoin = window.openJoinModal;
+  window.openJoinModal = function (id, label) {
+    const c = getUserContact();
+    if (c) {
+      if (c.name) document.getElementById("j-nick").value = c.name;
+      if (c.email) document.getElementById("j-email").value = c.email;
+      if (c.whatsapp) document.getElementById("j-whatsapp").value = c.whatsapp;
+    }
+    _origOpenJoin(id, label);
+  };
+  // Save host contact when the host form fields lose focus
+  ["h-hostname", "h-email", "h-whatsapp"].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener("change", () => {
+      saveUserContact({
+        name: document.getElementById("h-hostname").value.trim(),
+        email: document.getElementById("h-email").value.trim(),
+        whatsapp: document.getElementById("h-whatsapp").value.trim()
+      });
+    });
+  });
+
+  // Pricing mode toggle + unified live split preview (works for both create "h-" and edit "e-" forms)
+  function togglePricingMode(prefix) {
+    const modeEl = document.getElementById(prefix + "-pricing-mode");
+    if (!modeEl) return;
+    const mode = modeEl.value;
+    const fixedWrap = document.getElementById(prefix + "-price-fixed-wrap");
+    const splitWrap = document.getElementById(prefix + "-price-split-wrap");
+    if (fixedWrap) fixedWrap.style.display = mode === "fixed" ? "" : "none";
+    if (splitWrap) splitWrap.style.display = mode === "split" ? "" : "none";
+    updatePricingPreview(prefix);
+  }
+  window.togglePricingMode = togglePricingMode;
+
+  function updatePricingPreview(prefix) {
+    const preview = document.getElementById(prefix + "-split-preview");
+    if (!preview) return;
+    const modeEl = document.getElementById(prefix + "-pricing-mode");
+    if (!modeEl || modeEl.value !== "split") { preview.textContent = ""; return; }
+    const totalEl = document.getElementById(prefix + "-total");
+    const total = parseFloat(totalEl ? totalEl.value : "0") || 0;
+    if (total <= 0 || !isFinite(total)) { preview.textContent = "💡 Enter the total cost to see the per-person estimate."; return; }
+    // Read the spots/players count from the correct element for each form
+    // Club form uses "e-needed-club" / "h-needed-club"; other forms use "e-needed" / "h-needed"
+    let neededEl = document.getElementById(prefix + "-needed");
+    if (!neededEl) neededEl = document.getElementById(prefix + "-needed-club");
+    const cap = parseInt(neededEl ? neededEl.value : "0", 10) || 0;
+    const includeHostEl = document.getElementById(prefix + "-include-host");
+    const includeHost = includeHostEl ? includeHostEl.checked : true;
+    const sharing = Math.max(1, cap + (includeHost ? 1 : 0));
+    preview.textContent = `💡 Estimated split: RM ${(total / sharing).toFixed(2)} / person (if full: ${sharing} people)`;
+  }
+  window.updatePricingPreview = updatePricingPreview;
+
+  // Bind pricing preview listeners to the freshly rendered form (delegated via container)
+  function bindPricingPreview(prefix) {
+    const ids = [prefix + "-total", prefix + "-include-host", prefix + "-needed", prefix + "-needed-club", prefix + "-pricing-mode"];
+    ids.forEach(id => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.addEventListener("input", () => updatePricingPreview(prefix));
+        el.addEventListener("change", () => updatePricingPreview(prefix));
+      }
+    });
+  }
+  window.bindPricingPreview = bindPricingPreview;
+
+  // Document-level delegated listeners: guarantee an immediate DOM + preview update
+  // whenever a pricing control changes, no matter when the form was rendered and
+  // without re-rendering/resetting the form. Runs on capture so it fires even if a
+  // per-element binding was lost to a re-render.
+  ["change", "input"].forEach(evt => {
+    document.addEventListener(evt, e => {
+      const el = e.target;
+      if (!(el instanceof HTMLElement) || !el.id) return;
+      // Pricing-mode select: update wraps + preview right away
+      const pmMatch = el.id.match(/^(h|e)-pricing-mode$/);
+      if (pmMatch) { if (evt === "change") togglePricingMode(pmMatch[1]); return; }
+      // Split inputs (total cost, include-host, spots needed): refresh preview live
+      if (/^(h|e)-(total|include-host|needed|needed-club)$/.test(el.id)) {
+        const prefix = el.id.split("-")[0];
+        const modeEl = document.getElementById(prefix + "-pricing-mode");
+        if (modeEl && modeEl.value === "split") updatePricingPreview(prefix);
+      }
+    }, true);
+  });
 
   // Initialize EmailJS as soon as credentials are filled in
   if (EMAIL_CONFIG.enabled && typeof emailjs !== "undefined") {
-    try { emailjs.init(EMAIL_CONFIG.publicKey); } catch (e) { console.warn("emailjs.init failed:", e); }
+    try { emailjs.init({ publicKey: EMAIL_CONFIG.publicKey }); } catch (e) { console.warn("emailjs.init failed:", e); }
   }
+  // Mark the app as fully loaded (all handlers now live)
+  window.__nottkakiReady = true;
 </script>
 </body>
 </html>
