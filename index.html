@@ -524,7 +524,12 @@
   @media (min-width: 900px) { .nt-collage-grid { grid-template-columns: repeat(3, 1fr); } }
   .nt-tile { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; cursor: pointer; }
   .nt-tile-img-wrap { position: relative; }
-  .nt-tile img { width: 100%; height: 150px; object-fit: cover; display: block; }
+  .nt-tile img {
+    width: 100%; height: auto; max-height: 200px; object-fit: contain; display: block;
+    background: #f1f5f9; /* clean letterbox backdrop so full photos stay uncropped */
+  }
+  /* Desktop gets slightly taller tiles; mobile stays at the 200px cap */
+  @media (min-width: 900px) { .nt-tile img { max-height: 240px; } }
   .nt-del {
     position: absolute; top: 6px; right: 6px; z-index: 1;
     background: rgba(255, 255, 255, 0.88); border: none; border-radius: 8px;
@@ -540,6 +545,13 @@
     margin-top: 20px; padding-bottom: 4px;
   }
   .nt-share-btn { white-space: nowrap; }
+  /* ---- Optional personal emoji quick-pick (Share a Photo modal) ---- */
+  .nt-emoji-chip {
+    border: 1.5px solid var(--border); border-radius: 10px; background: var(--card);
+    font-size: 1.05rem; padding: 4px 8px; cursor: pointer; line-height: 1.2;
+    transition: border-color 0.12s, background 0.12s;
+  }
+  .nt-emoji-chip.on { border-color: var(--primary); background: rgba(0, 78, 159, 0.08); }
   /* UNM campus location quick-pick chips (Create Activity modal) */
   .unm-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
   .unm-chip {
@@ -567,6 +579,31 @@
     position: absolute; bottom: 2px; right: 3px; font-size: 0.62rem; font-weight: 700;
     color: #fff; background: rgba(0, 58, 112, 0.75); border-radius: 6px; padding: 0 4px; z-index: 1;
   }
+
+  /* ---- Admin NottsToday calendar picker — compact (styled like the Photo Calendar) ---- */
+  .admin-cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
+  .admin-cal-week-compact { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; margin-bottom: 2px; }
+  .admin-cal-week-compact span { text-align: center; font-size: 0.6rem; font-weight: 700; color: var(--muted); }
+  .admin-cal-cell {
+    height: 26px; border: 1px solid var(--border); border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    font-family: "Source Code Pro", monospace; font-size: 0.66rem; color: var(--text);
+    background: var(--card); cursor: pointer; position: relative; padding: 0;
+  }
+  .admin-cal-cell:hover { border-color: var(--primary); }
+  .admin-cal-cell.dim { visibility: hidden; }
+  .admin-cal-cell.today { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary) inset; }
+  .admin-cal-cell.has-posts::after {
+    content: ""; position: absolute; top: 3px; right: 3px;
+    width: 5px; height: 5px; border-radius: 999px; background: var(--primary-light);
+  }
+  .admin-cal-cell.selected { background: var(--primary); color: #fff; border-color: var(--primary); }
+  .admin-cal-cell.selected:hover { color: #fff; }
+  .admin-cal-cell.selected.has-posts::after { background: var(--campus-gold, #fff); }
+  /* Compact month nav bar */
+  .admin-cal-nav-compact { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+  .admin-cal-nav-compact strong { font-size: 0.78rem; }
+
 
   /* ---- Creation modal / drawer ---- */
   .create-modal { max-width: 480px; }
@@ -881,7 +918,7 @@
       <div id="nt-empty" class="nt-empty" style="display:none;">No photos posted today yet — tap ＋ Share Photo to be the first! 📷</div>
 
       <button class="btn secondary" id="nt-download-btn" style="margin-top:16px;" onclick="ntDownloadCollage()">⬇️ Download Today's Collage</button>
-      <a href="javascript:void(0)" id="nt-save-btn" style="display:block;margin-top:8px;font-size:0.82rem;color:var(--muted);text-decoration:underline;" onclick="ntSaveDailyCollage()">🗄️ Save Today's Collage to Archive (admin)</a>
+      <!-- Archiving moved to the Administrator Dashboard (NottsToday tab) -->
     </div>
   </section>
 
@@ -1235,6 +1272,18 @@
     <input id="nt-caption" type="text" maxlength="80" placeholder="Optional — max 80 chars" />
     <label for="nt-nick">Your Nickname</label>
     <input id="nt-nick" type="text" maxlength="30" placeholder="Optional" />
+    <label style="margin-top:10px;">Personal Emoji <span style="font-weight:400;color:var(--muted);">(optional — shown next to your name)</span></label>
+    <div id="nt-emoji-picker" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+      <button type="button" class="nt-emoji-chip" data-emoji="">✕ Clear</button>
+      <button type="button" class="nt-emoji-chip" data-emoji="😎">😎</button>
+      <button type="button" class="nt-emoji-chip" data-emoji="🔥">🔥</button>
+      <button type="button" class="nt-emoji-chip" data-emoji="🌸">🌸</button>
+      <button type="button" class="nt-emoji-chip" data-emoji="🐾">🐾</button>
+      <button type="button" class="nt-emoji-chip" data-emoji="⚡">⚡</button>
+      <button type="button" class="nt-emoji-chip" data-emoji="🎨">🎨</button>
+      <button type="button" class="nt-emoji-chip" data-emoji="🌟">🌟</button>
+      <input id="nt-custom-emoji" type="text" maxlength="12" placeholder="…or paste any emoji" style="flex:1 1 120px;min-width:0;font-size:1rem;padding:4px 10px;" />
+    </div>
     <button class="btn" id="nt-upload-btn" onclick="ntUploadPhoto()">Post to Today's Collage</button>
     <button class="btn secondary" onclick="ntCloseUploadModal()">Cancel</button>
     <p class="error-msg" id="nt-error"></p>
@@ -4412,11 +4461,18 @@
     if (typeof resetSecretInputs === "function") resetSecretInputs(); // re-mask all password/PIN fields
   }
   window.closeModal = closeModal;
-  // Re-mask whenever any modal opens fresh too
-  const _origModalAdd = DOMTokenList.prototype.add;
+  // Re-mask whenever any modal opens fresh too (only when the class list actually
+  // changes — the observer also fires on unrelated attribute writes like value syncs)
+  let _lastOpenState = {};
   document.querySelectorAll(".modal-backdrop").forEach(bd => {
-    const observer = new MutationObserver(() => {
-      if (bd.classList.contains("open") && typeof resetSecretInputs === "function") resetSecretInputs();
+    const observer = new MutationObserver((mutations) => {
+      mutations.forEach(m => {
+        if (m.attributeName !== "class") return;
+        const nowOpen = bd.classList.contains("open");
+        const id = bd.id || "?";
+        if (nowOpen && _lastOpenState[id] !== true && typeof resetSecretInputs === "function") resetSecretInputs();
+        _lastOpenState[id] = nowOpen;
+      });
     });
     observer.observe(bd, { attributes: true, attributeFilter: ["class"] });
   });
@@ -4659,6 +4715,7 @@
         imageBytes: bytes,
         caption: (captionEl ? captionEl.value.trim() : "").slice(0, 80),
         nickname: (nickEl ? nickEl.value.trim() : "").slice(0, 30),
+        avatarEmoji: cleanEmojiText(ntSelectedEmoji),
         day: ntToday(),               // local YYYY-MM-DD so the collage resets daily
         createdAt: serverTimestamp()
       });
@@ -4668,6 +4725,7 @@
       if (info) info.textContent = "Posted! ✔ (compressed to " + Math.round(bytes / 1024) + " KB)";
       if (captionEl) captionEl.value = "";
       if (nickEl) nickEl.value = "";
+      ntResetEmojiPicker();
       const previewWrap = document.getElementById("nt-preview-wrap");
       if (previewWrap) previewWrap.style.display = "none";
       const preview = document.getElementById("nt-preview");
@@ -4684,6 +4742,48 @@
   };
 
   // Object URL for the picked-photo preview (revoked on next pick / modal close)
+  // Optional personal emoji selection ("" = none selected)
+  let ntSelectedEmoji = "";
+
+  function ntWireEmojiPicker() {
+    const picker = document.getElementById("nt-emoji-picker");
+    if (!picker || picker.dataset.wired) return;
+    picker.dataset.wired = "1";
+    picker.querySelectorAll(".nt-emoji-chip").forEach(chip => {
+      chip.addEventListener("click", () => {
+        ntSelectedEmoji = chip.dataset.emoji || "";
+        picker.querySelectorAll(".nt-emoji-chip").forEach(c =>
+          c.classList.toggle("on", c === chip && ntSelectedEmoji !== ""));
+        // Sync + clear the custom input so the two controls never fight
+        const custom = document.getElementById("nt-custom-emoji");
+        if (custom) custom.value = "";
+      });
+    });
+    // Custom emoji input: any emoji (incl. ZWJ sequences) typed/pasted
+    const custom = document.getElementById("nt-custom-emoji");
+    if (!custom) return;
+    const applyCustom = () => {
+      const v = cleanEmojiText(custom.value);
+      if (v) {
+        ntSelectedEmoji = v;
+        // Clear quick-pick highlights — the custom input wins when non-empty
+        picker.querySelectorAll(".nt-emoji-chip").forEach(c => c.classList.remove("on"));
+      } else if (!ntSelectedEmoji) {
+        // Only clear the selection when the field was emptied AND no quick-pick is active
+        ntSelectedEmoji = "";
+      }
+    };
+    custom.addEventListener("input", applyCustom);
+    custom.addEventListener("change", applyCustom);
+  }
+
+  function ntResetEmojiPicker() {
+    ntSelectedEmoji = "";
+    const picker = document.getElementById("nt-emoji-picker");
+    if (picker) picker.querySelectorAll(".nt-emoji-chip").forEach(c => c.classList.remove("on"));
+    const custom = document.getElementById("nt-custom-emoji");
+    if (custom) custom.value = "";
+  }
   let ntPreviewUrl = null;
 
   // Show the chosen file's name + preview inside the compact upload modal
@@ -4714,6 +4814,7 @@
   // ---- Compact upload modal open / close / pick ----
   window.ntOpenUploadModal = function () {
     ntClearError();
+    ntWireEmojiPicker();
     const modal = document.getElementById("nt-upload-modal");
     if (modal) modal.classList.add("open");
   };
@@ -4772,13 +4873,40 @@
     } catch (e) { return 0; }
   }
 
+  // Shuffled render order, keyed by post id so unrelated re-renders keep the
+  // same random sequence (reshuffled only when the set of posts changes).
+  let ntShuffledIds = null;
+  function ntShufflePhotos(photos) {
+    const ids = photos.map(p => p.id).sort().join("|");
+    if (ntShuffledIds !== ids) {
+      // Fisher–Yates on a copy — the source array (live snapshot) stays untouched
+      const arr = [...photos];
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      ntShuffledIds = ids;
+      ntShuffledOrder = arr.map(p => p.id);
+    }
+    // Reorder photos to match the stable shuffled id sequence
+    const byId = new Map(photos.map(p => [p.id, p]));
+    return (ntShuffledOrder || []).map(id => byId.get(id)).filter(Boolean);
+  }
+  let ntShuffledOrder = null;
+
   function ntRenderGrid(photos) {
     const grid = document.getElementById("nt-collage-grid");
     const empty = document.getElementById("nt-empty");
     if (!grid) return;
-    ntCurrentPhotos = photos; // keep for the lightbox
-    if (empty) empty.style.display = photos.length === 0 ? "" : "none";
-    grid.innerHTML = photos.map(p => `
+    const ordered = ntShufflePhotos(photos);
+    ntCurrentPhotos = ordered; // keep for the lightbox
+    if (empty) empty.style.display = ordered.length === 0 ? "" : "none";
+    grid.innerHTML = ordered.map(p => {
+      // Optional personal emoji: render the poster's chosen emoji, or nothing
+      // (never a default person icon, no extra spacing when skipped)
+      const avatarEmoji = cleanEmojiText(p.avatarEmoji || "");
+      const avatarHtml = avatarEmoji ? `${avatarEmoji} ` : "";
+      return `
       <div class="nt-tile" onclick="ntOpenLightbox('${p.id}')">
         <div class="nt-tile-img-wrap">
           <img src="${p.image || ""}" alt="${escapeHtml(p.caption || "Campus photo")}" loading="lazy" />
@@ -4786,14 +4914,21 @@
         </div>
         <div class="nt-tile-meta">
           <strong>${escapeHtml(p.caption || "Untitled")}</strong>
-          <span>👤 ${escapeHtml(p.nickname || "Anonymous")}</span><br>
+          <span>${avatarHtml}${escapeHtml(p.nickname || "Anonymous")}</span><br>
           <span>${escapeHtml(ntFormatTs(p.createdAt))}</span>
         </div>
-      </div>`).join("");
+      </div>`;}).join("");
     const dl = document.getElementById("nt-download-btn");
-    if (dl) dl.style.display = photos.length === 0 ? "none" : "";
-    const save = document.getElementById("nt-save-btn");
-    if (save) save.style.display = photos.length === 0 ? "none" : "";
+    if (dl) dl.style.display = ordered.length === 0 ? "none" : "";
+    // Archiving moved to the Administrator Dashboard — no save button on the main page
+  }
+
+  // Same sanitizer rules as the share text: no U+FFFD, no control chars
+  function cleanEmojiText(s) {
+    return String(s ?? "")
+      .replace(/\uFFFD/g, "")
+      .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "")
+      .trim();
   }
 
   // Currently rendered feed photos (id-keyed lookups for the lightbox)
@@ -4850,6 +4985,33 @@
   // Layout by photo count: 1 = featured card, 2 = side-by-side, 3–4 = 2x2, 5–9 = 3-col.
   // Render today's collage onto an offscreen canvas (shared by download + archive save).
   // Returns { canvas, photoCount } or null when there are no photos.
+  // Build a collage canvas from a photos array (used by admin archiving for any date)
+  // and by the main page (which passes nothing and reads the live grid instead).
+  async function ntBuildCollageCanvasFromPhotos(photos) {
+    const items = (photos || []).filter(p => p.image);
+    if (items.length === 0) return null;
+
+    // Eagerly decode every image so no tile renders blank in the export.
+    const loaded = [];
+    for (let i = 0; i < items.length; i++) {
+      const p = items[i];
+      try {
+        const img = new Image();
+        await new Promise((resolve, reject) => {
+          img.onload = () => resolve();
+          img.onerror = () => reject(new Error("decode failed"));
+          img.src = p.image;
+        });
+        if (img.naturalWidth > 0) loaded.push({ img, idx: i });
+      } catch (e) { /* skip unreadable post */ }
+    }
+    if (loaded.length === 0) return null;
+
+    // Reuse the shared drawing routine with caption/nickname metadata
+    const meta = items.map(p => ({ caption: p.caption || "", nickname: p.nickname || "" }));
+    return ntDrawCollageCanvas(loaded, meta);
+  }
+
   async function ntBuildCollageCanvas() {
     const grid = document.getElementById("nt-collage-grid");
     if (!grid) return null;
@@ -4882,6 +5044,12 @@
     }
     if (loaded.length === 0) return null;
 
+    return ntDrawCollageCanvas(loaded, meta);
+  }
+
+  // Shared collage drawing routine: takes decoded { img, idx } entries + caption
+  // metadata and renders the full scrapbook canvas. Returns { canvas, photoCount }.
+  function ntDrawCollageCanvas(loaded, meta) {
     // ---- Balanced grid geometry ----
     const n = loaded.length;
     const COLS = n === 1 ? 1 : n === 2 ? 2 : n <= 4 ? 2 : 3;
@@ -5354,12 +5522,74 @@
     } catch (e) { showToast("Action failed: " + e.message); }
   };
   // ---- Queue 3: NottsToday post moderation ----
+  // Selected date filter for the admin NottsToday queue ("all" = every post)
+  let adminNtDateFilter = "all";
+  let adminNtPostsCache = [];  // last loaded posts, for calendar post-day indicators
+  let adminCalYear = 0, adminCalMonth = 0; // displayed calendar month (0-based)
+  function adminPostDays() {
+    return [...new Set((adminNtPostsCache || []).map(p => p.day || "").filter(Boolean))].sort();
+  }
+  function adminHasPostsOn(dateKey) { return adminPostDays().includes(dateKey); }
+  function adminCalShift(delta) {
+    adminCalMonth += delta;
+    if (adminCalMonth < 0) { adminCalMonth = 11; adminCalYear--; }
+    if (adminCalMonth > 11) { adminCalMonth = 0; adminCalYear++; }
+    renderAdminPosts(document.getElementById("admin-panel"));
+  }
+  function adminCalDayKey(d) {
+    return `${adminCalYear}-${String(adminCalMonth + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+  }
+  // Calendar picker styled like the Photo Calendar (← Month Year →, Su–Sa grid,
+  // highlighted selected date, dot indicators on dates that have NottsToday posts).
+  function adminRenderCal() {
+    const box = document.getElementById("admin-nt-cal");
+    if (!box) return;
+    const now = new Date();
+    if (!adminCalYear) { adminCalYear = now.getFullYear(); adminCalMonth = now.getMonth(); }
+    const monthNames = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+    const todayKey = ntToday();
+    const first = new Date(adminCalYear, adminCalMonth, 1);
+    const startDow = first.getDay();
+    const daysInMonth = new Date(adminCalYear, adminCalMonth + 1, 0).getDate();
+    let cells = "";
+    for (let i = 0; i < startDow; i++) cells += `<span class="admin-cal-cell dim"></span>`;
+    for (let d = 1; d <= daysInMonth; d++) {
+      const key = adminCalDayKey(d);
+      const hasPosts = adminHasPostsOn(key);
+      const selected = adminNtDateFilter === key;
+      const cls = ["admin-cal-cell"];
+      if (key === todayKey) cls.push("today");
+      if (hasPosts) cls.push("has-posts");
+      if (selected) cls.push("selected");
+      cells += `<button type="button" class="${cls.join(" ")}" onclick="adminNtPickDate('${key}')" title="${hasPosts ? "Has posts — click to filter" : "No posts"}">${d}</button>`;
+    }
+    box.innerHTML =
+      `<div class="admin-cal-nav-compact">
+        <button type="button" class="glass-pill-btn" style="padding:2px 10px;font-size:0.72rem;" onclick="adminCalShift(-1)" aria-label="Previous month">←</button>
+        <strong class="font-mono-tab">${monthNames[adminCalMonth].slice(0, 3)} ${adminCalYear}</strong>
+        <button type="button" class="glass-pill-btn" style="padding:2px 10px;font-size:0.72rem;" onclick="adminCalShift(1)" aria-label="Next month">→</button>
+      </div>
+      <div class="admin-cal-week-compact"><span>Su</span><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span></div>
+      <div class="admin-cal-grid">${cells}</div>`;
+  }
+  window.adminCalShift = adminCalShift;
+  window.adminNtPickDate = function (key) {
+    // Clicking the already-selected day returns to "All Dates"
+    adminNtDateFilter = (adminNtDateFilter === key) ? "all" : key;
+    renderAdminPosts(document.getElementById("admin-panel"));
+  };
+  window.adminNtAllDates = function () {
+    adminNtDateFilter = "all";
+    renderAdminPosts(document.getElementById("admin-panel"));
+  };
   async function renderAdminPosts(panel) {
     const posts = await loadNottsTodayPosts();
+    adminNtPostsCache = posts;
+    const dates = [...new Set(posts.map(p => p.day || "").filter(Boolean))].sort().reverse();
+    if (adminNtDateFilter !== "all" && !dates.includes(adminNtDateFilter)) adminNtDateFilter = "all";
+    const filtered = adminNtDateFilter === "all" ? posts : posts.filter(p => p.day === adminNtDateFilter);
     if (posts.length === 0) { panel.innerHTML = '<p class="empty">No NottsToday posts.</p>'; return; }
-    panel.innerHTML =
-      `<h3 style="margin-bottom:8px;">NottsToday Posts (${posts.length})</h3>` +
-      posts.map(p => `
+    const postCard = (p) => `
         <div class="me-card">
           <div style="display:flex;gap:12px;align-items:flex-start;">
             ${p.imageDataUrl || p.image ? `<img src="${escapeHtml(p.imageDataUrl || p.image)}" alt="Post" style="width:72px;height:72px;object-fit:cover;border-radius:12px;" />` : ""}
@@ -5369,8 +5599,61 @@
               <button class="btn small danger" style="margin-top:8px;" onclick="adminDeletePost('${p.id}')">Delete Post</button>
             </div>
           </div>
-        </div>`).join("");
+        </div>`;
+    panel.innerHTML =
+      `<div class="glass" style="padding:14px;margin-bottom:10px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
+          <strong style="font-size:0.85rem;color:var(--notts-navy);">Pick a date</strong>
+          <button type="button" class="btn small ${adminNtDateFilter === "all" ? "primary" : "secondary"}" onclick="adminNtAllDates()" ${adminNtDateFilter === "all" ? "disabled" : ""}>All Dates</button>
+        </div>
+        <div id="admin-nt-cal"></div>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
+        <button class="btn small" onclick="adminArchiveCollage()">🗄️ Archive Collage</button>
+        <span class="font-mono-tab" style="font-size:0.72rem;color:var(--muted);" id="admin-archive-date-note"></span>
+      </div>
+      <h3 style="margin-bottom:8px;">Posts on ${escapeHtml(adminNtDateFilter === "all" ? "all dates" : adminNtDateFilter)} (${filtered.length})</h3>` +
+      (filtered.length ? filtered.map(postCard).join("") : '<p class="empty">No posts on this date.</p>');
+    adminRenderCal();
+    // Archive note: which date the collage will be built for
+    const note = document.getElementById("admin-archive-date-note");
+    if (note) note.textContent = adminNtDateFilter === "all"
+      ? "Archiving builds today's collage."
+      : `Archiving builds the collage for ${adminNtDateFilter}.`;
   }
+  // Archive the collage for the filtered date (defaults to today for "all"), reusing
+  // the existing canvas pipeline. Reads that day's posts straight from notts_today/
+  // so archiving works for past dates without needing them in the main-page grid.
+  window.adminArchiveCollage = async function () {
+    if (!(await requireAdmin())) return;
+    const targetDay = adminNtDateFilter === "all" ? ntToday() : adminNtDateFilter;
+    try {
+      const snap = await getDocs(query(collection(db, "notts_today"), where("day", "==", targetDay)));
+      const photos = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+        .sort((a, b) => ntCreatedMs(b) - ntCreatedMs(a));
+      if (photos.length === 0) { showToast(`No posts on ${targetDay} — nothing to archive.`); return; }
+      showToast(`🧩 Building collage for ${targetDay} (${photos.length} photo${photos.length === 1 ? "" : "s"})…`);
+      const built = await ntBuildCollageCanvasFromPhotos(photos);
+      if (!built) { showToast("Could not build the collage from these posts."); return; }
+      const { canvas, photoCount } = built;
+      const fullDataUrl = ntScaleCanvasToDataUrl(canvas, 1000, 0.75);
+      const thumbDataUrl = ntScaleCanvasToDataUrl(canvas, 160, 0.65);
+      if (!fullDataUrl || !thumbDataUrl) throw new Error("Could not encode the collage image.");
+      const fullBytes = Math.round((fullDataUrl.length - fullDataUrl.indexOf(",") - 1) * 3 / 4);
+      if (fullBytes > 900 * 1024) throw new Error("The collage is too large to archive. Try a date with fewer photos.");
+      await setDoc(doc(db, "notts_collages", targetDay), {
+        dateKey: targetDay,
+        collageDataUrl: fullDataUrl,
+        thumbDataUrl,
+        photoCount,
+        fullBytes,
+        savedAt: serverTimestamp()
+      });
+      showToast(`🗄️ Collage for ${targetDay} archived (${photoCount} photos) — visible in the Photo Calendar.`);
+    } catch (e) {
+      showToast("Archive failed: " + (e?.text || e?.message || "unknown error"));
+    }
+  };
   window.adminDeletePost = async function (id) {
     if (!(await requireAdmin())) return;
     if (!confirm("Delete this NottsToday post immediately?")) return;
