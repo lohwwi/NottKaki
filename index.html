@@ -4,6 +4,10 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>NottKaki — UNM Campus Activity Hub</title>
+<!-- Apple Liquid Glass typography: Plus Jakarta Sans (display), Instrument Sans (body), Source Code Pro (tabular) -->
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700&family=Source+Code+Pro:wght@500;600&display=swap" rel="stylesheet" />
 <!-- EmailJS v4 SDK: active so email notifications work as soon as EMAIL_CONFIG is filled in -->
 <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
 <!-- Early handler stubs: prevent ReferenceError if the user interacts before the main module loads -->
@@ -44,61 +48,215 @@
 </script>
 <style>
   :root {
-    /* University of Nottingham brand colours (official logo palette) */
-    --primary: #003a70;        /* Nottingham deep blue */
-    --primary-dark: #002d57;
-    --primary-light: #0a5aa5;
-    --green: #00867d;          /* Nottingham teal-green accent */
-    --accent: #00867d;
-    --danger: #dc2626;
-    --bg: #f2f6fa;
+    /* Apple Liquid Glass palette (Azure primary / Slate Blue secondary / Amber Terracotta tertiary) */
+    --primary: #004E9F;        /* Azure primary */
+    --primary-dark: #002F65;
+    --primary-light: #0066CC;  /* Primary container */
+    --secondary: #495F87;      /* Slate Blue */
+    --tertiary: #883700;       /* Amber Terracotta (LIVE / alerts) */
+    --tertiary-deep: #AF4900;
+    --green: #137333;          /* success */
+    --accent: #0066CC;
+    --danger: #BA1A1A;
+    --bg: #F9F9FF;
     --card: #ffffff;
-    --text: #14233a;
-    --muted: #5b6b80;
-    --border: #dde5ee;
-    --radius: 14px;
+    --text: #191C22;           /* ink */
+    --muted: #414753;
+    --border: #C1C6D5;
+    --glass-border: rgba(255, 255, 255, 0.65);
+    --radius: 20px;
+    --radius-squircle: 28px;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { overflow-x: clip; }
   body {
-    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-family: "Instrument Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     color: var(--text);
     min-height: 100vh;
-    background: #f4f6f9;
+    background: var(--bg);
   }
-  header {
-    background: linear-gradient(135deg, var(--primary-dark), var(--primary));
-    color: #fff;
-    padding: 20px 16px 14px;
-    text-align: center;
-    border-bottom: 3px solid #c59b27; /* warm gold accent */
-  }
-  header h1 { font-size: 1.6rem; letter-spacing: 0.5px; }
-  header p { opacity: 0.9; font-size: 0.9rem; margin-top: 4px; }
-  main { max-width: 760px; margin: 0 auto; padding: 16px 16px 90px; position: relative; z-index: 1; }
+  h1, h2, .font-display { font-family: "Plus Jakarta Sans", system-ui, sans-serif; }
+  .font-mono-tab { font-family: "Source Code Pro", monospace; font-variant-numeric: tabular-nums; }
+  /* Ambient sunlit campus washes */
+  .bg-washes { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+  .bg-washes::after { content: ""; position: absolute; inset: 0; background: rgba(249, 249, 255, 0.72); }
+  .bg-washes .wash { position: absolute; border-radius: 9999px; filter: blur(64px); }
+  .wash-1 { top: -128px; left: -96px; width: 520px; height: 520px; background: rgba(0, 102, 204, 0.14); }
+  .wash-2 { top: 33%; right: -96px; width: 460px; height: 460px; background: rgba(73, 95, 135, 0.18); }
+  .wash-3 { bottom: -128px; left: 33%; width: 420px; height: 420px; background: rgba(175, 73, 0, 0.09); }
 
-  /* ---- Bottom navigation (3 sections) ---- */
-  .bottom-nav {
-    position: fixed; bottom: 0; left: 0; right: 0; z-index: 90;
-    background: var(--card); border-top: 1px solid var(--border);
-    display: flex; justify-content: space-around; align-items: flex-end;
-    padding: 8px 0 max(8px, env(safe-area-inset-bottom));
-    box-shadow: 0 -2px 10px rgba(0,0,0,0.06);
+  /* ---- Liquid Glass surfaces ---- */
+  .glass {
+    background: rgba(255, 255, 255, 0.75);
+    backdrop-filter: blur(24px) saturate(1.35); -webkit-backdrop-filter: blur(24px) saturate(1.35);
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius-squircle);
+    box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.9), 0 8px 32px rgba(25, 28, 34, 0.06);
   }
-  .bottom-nav button {
-    background: none; border: none; cursor: pointer; color: var(--muted);
-    font-size: 0.72rem; font-weight: 600; display: flex; flex-direction: column;
-    align-items: center; gap: 2px; padding: 4px 18px; border-radius: 12px;
+  .glass-elevated {
+    background: rgba(255, 255, 255, 0.85);
+    box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.95), 0 16px 48px rgba(25, 28, 34, 0.12);
   }
-  .bottom-nav button .nav-icon { font-size: 1.4rem; line-height: 1; }
-  .bottom-nav button.active { color: var(--primary); }
-  .nav-fab {
-    background: linear-gradient(135deg, var(--primary), var(--primary-light)) !important;
-    color: #fff !important; width: 58px; height: 58px; border-radius: 50% !important;
-    margin-top: -26px; border: 4px solid var(--bg) !important;
-    font-size: 1.7rem !important; justify-content: center;
-    box-shadow: 0 4px 12px rgba(0,58,112,0.35);
+  .glass-input {
+    background: rgba(255, 255, 255, 0.9); border: 1px solid rgba(193, 198, 213, 0.7);
+    border-radius: 9999px; padding: 10px 16px; font-size: 0.9rem; font-family: inherit; color: var(--text);
+    transition: box-shadow 0.12s cubic-bezier(0.2, 0.8, 0.2, 1), border-color 0.12s;
   }
-  .nav-fab:hover { transform: translateY(-2px); }
+  .glass-input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 2px rgba(0, 78, 159, 0.25); }
+  .glass-pill-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    border-radius: 9999px; border: 1px solid var(--glass-border); cursor: pointer;
+    background: rgba(255, 255, 255, 0.85); color: var(--text);
+    font-weight: 600; font-size: 0.85rem; padding: 9px 18px;
+    transition: transform 0.12s cubic-bezier(0.2, 0.8, 0.2, 1), background 0.12s;
+  }
+  .glass-pill-btn:hover { background: rgba(255, 255, 255, 0.95); }
+  .glass-pill-btn:active { transform: scale(0.95); }
+  .glass-pill-btn.primary {
+    background: var(--primary); color: #fff; border-color: transparent;
+    box-shadow: 0 6px 16px rgba(0, 78, 159, 0.22);
+  }
+  .glass-pill-btn.primary:hover { background: var(--primary-light); }
+
+  /* ---- Sticky top glass header ---- */
+  header.glass-header {
+    position: sticky; top: 0; z-index: 60;
+    background: rgba(255, 255, 255, 0.8);
+    backdrop-filter: blur(24px) saturate(1.4); -webkit-backdrop-filter: blur(24px) saturate(1.4);
+    border-bottom: 1px solid var(--glass-border);
+    box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.9), 0 8px 32px rgba(25, 28, 34, 0.06);
+    padding: 10px 20px; text-align: left; border-bottom: 1px solid var(--glass-border);
+  }
+  .glass-header-inner {
+    max-width: 1280px; margin: 0 auto; display: flex; align-items: center; gap: 14px;
+  }
+  .glass-header .brand { display: flex; align-items: center; gap: 8px; margin-right: 4px; }
+  .glass-header .brand .brand-col { display: flex; flex-direction: column; }
+  .glass-header .brand-icon {
+    width: 36px; height: 36px; border-radius: 12px; display: flex; align-items: center; justify-content: center;
+    background: var(--primary); color: #fff; font-size: 1.1rem; box-shadow: 0 6px 16px rgba(0, 78, 159, 0.22);
+  }
+  .glass-header .brand-name { font-family: "Plus Jakarta Sans", sans-serif; font-weight: 700; font-size: 1.05rem; color: var(--text); line-height: 1.1; }
+  .glass-header .brand-sub { font-size: 0.66rem; font-weight: 500; color: var(--muted); }
+  .header-search { position: relative; flex: 1; max-width: 420px; }
+  .header-search .search-icon { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); font-size: 0.95rem; opacity: 0.55; pointer-events: none; }
+  .header-search input { width: 100%; padding-left: 38px; }
+  .header-spacer { flex: 1; }
+  /* ---- Slide-out left drawer ---- */
+  dialog.glass-drawer {
+    border: none; padding: 24px 20px; margin: 0; height: 100vh; max-height: 100vh; width: 320px; max-width: 86vw;
+    border-radius: 0 var(--radius-squircle) var(--radius-squircle) 0;
+    background: rgba(255, 255, 255, 0.9);
+    backdrop-filter: blur(32px) saturate(1.4); -webkit-backdrop-filter: blur(32px) saturate(1.4);
+    border-right: 1px solid var(--glass-border);
+    box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.95), 24px 0 64px rgba(25, 28, 34, 0.18);
+    display: none; flex-direction: column; justify-content: space-between; gap: 20px;
+    position: fixed; inset: 0 auto 0 0;
+  }
+  dialog.glass-drawer[open] { display: flex; animation: drawerSlideIn 300ms cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+  dialog.glass-drawer::backdrop { background: rgba(25, 28, 34, 0.35); backdrop-filter: blur(4px); }
+  @keyframes drawerSlideIn { from { transform: translateX(-100%); opacity: 0.7; } to { transform: translateX(0); opacity: 1; } }
+  .drawer-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .drawer-title-row { display: flex; align-items: center; gap: 10px; }
+  .drawer-nav { display: flex; flex-direction: column; gap: 4px; margin-top: 20px; }
+  .drawer-item {
+    display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 9999px;
+    border: none; background: none; cursor: pointer; text-align: left; width: 100%;
+    font-family: inherit; font-weight: 600; font-size: 0.92rem; color: var(--text);
+    transition: background 0.12s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .drawer-item:hover { background: rgba(0, 78, 159, 0.07); }
+  .drawer-item .d-icon { font-size: 1.15rem; width: 24px; text-align: center; }
+  .drawer-item.active { background: var(--primary); color: #fff; box-shadow: 0 6px 16px rgba(0, 78, 159, 0.2); }
+  .drawer-item .d-sub { display: block; font-size: 0.7rem; font-weight: 500; opacity: 0.75; }
+  .drawer-footer { border-top: 1px solid rgba(193, 198, 213, 0.55); padding-top: 14px; display: flex; flex-direction: column; gap: 10px; }
+  .drawer-profile {
+    display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 16px;
+    background: rgba(255, 255, 255, 0.8); border: 1px solid var(--glass-border); cursor: pointer;
+  }
+  .drawer-profile .auth-avatar { width: 40px; height: 40px; }
+  .drawer-profile .dp-name { font-weight: 700; font-size: 0.92rem; color: var(--text); }
+  .drawer-profile .dp-sub { font-size: 0.72rem; color: var(--muted); }
+  .drawer-auth-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  /* Club & Society pending-approval status pill */
+  .club-status-pill {
+    display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 9999px;
+    background: rgba(175, 73, 0, 0.12); color: var(--tertiary-deep); font-size: 0.68rem; font-weight: 700;
+  }
+  .club-status-pill.approved { background: rgba(19, 115, 51, 0.12); color: var(--green); }
+  /* Pending admin approval badge on events */
+  .pending-badge {
+    background: linear-gradient(135deg, #b06000, var(--tertiary-deep)) !important; color: #fff !important;
+  }
+
+  /* ---- Main stage: 1280px desktop, single column mobile ---- */
+  main { max-width: 1280px; margin: 0 auto; padding: 24px 24px 40px; position: relative; z-index: 1; }
+  .main-grid { display: grid; grid-template-columns: 1fr; gap: 28px; align-items: start; }
+  @media (min-width: 1024px) {
+    .main-grid { grid-template-columns: repeat(12, 1fr); }
+    .main-grid .col-feed { grid-column: span 12; }
+  }
+  /* Mobile mode (<768px): 16px page margins, scrollable chips, compact header, sheet modals */
+  @media (max-width: 767px) {
+    main { padding: 12px 16px 32px; }
+    .hero-glass { padding: 16px; }
+    .hero-glass h1 { font-size: 1.35rem; }
+    .chip-row { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; padding-bottom: 4px; }
+    .chip-row::-webkit-scrollbar { display: none; }
+    .chip-row .chip { flex-shrink: 0; white-space: nowrap; }
+    .modal { max-width: calc(100vw - 24px) !important; padding: 18px 16px; }
+    .modal.create-modal { max-width: calc(100vw - 16px) !important; }
+    .modal-backdrop { padding: 8px; }
+    .glass-header { padding: 8px 10px; }
+    .header-search { display: none; }
+    .glass-header .auth-name, .glass-header .brand-sub { display: none; }
+    .glass-header .brand-icon { width: 30px; height: 30px; font-size: 0.95rem; }
+    #header-create-cta { display: none; }
+    dialog.glass-drawer { width: min(86vw, 320px); }
+  }
+  .hero-glass { padding: 24px; display: flex; flex-direction: column; gap: 14px; }
+  .hero-eyebrow-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .hero-chip {
+    display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 9999px;
+    font-family: "Source Code Pro", monospace; font-size: 0.68rem; font-weight: 500; text-transform: uppercase;
+    background: rgba(0, 78, 159, 0.1); color: var(--primary);
+  }
+  .hero-chip.tertiary { background: rgba(175, 73, 0, 0.12); color: var(--tertiary); }
+  .hero-chip .pulse-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--tertiary-deep); animation: pulse 1.6s infinite; }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+
+
+  /* Recommended-for-you chip */
+  .chip.reco-chip { border-color: var(--tertiary-deep); color: var(--tertiary); }
+  .chip.reco-chip.active { background: var(--tertiary-deep); color: #fff; }
+
+  /* Live badge → terracotta */
+  .badge.live-badge, .live-badge {
+    background: linear-gradient(135deg, var(--tertiary), var(--tertiary-deep)) !important; color: #fff !important;
+  }
+
+  /* Already-signed-up state: disabled, clearly non-clickable (Azure tint) */
+  .btn.signedup-badge, button.signedup-badge {
+    background: rgba(0, 78, 159, 0.10) !important;
+    color: var(--primary) !important;
+    border: 1px solid rgba(0, 78, 159, 0.28);
+    cursor: not-allowed !important;
+    font-weight: 700;
+    opacity: 1;
+  }
+
+  /* ---- Edit Profile modal additions ---- */
+  .prefcat-wrap { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+  .prefcat-chip {
+    padding: 7px 14px; border-radius: 9999px; border: 1.5px solid rgba(193, 198, 213, 0.8);
+    background: rgba(255, 255, 255, 0.85); font-size: 0.8rem; font-weight: 600; color: var(--muted);
+    cursor: pointer; transition: all 0.12s cubic-bezier(0.2, 0.8, 0.2, 1); font-family: inherit;
+  }
+  .prefcat-chip.on {
+    background: var(--primary); border-color: var(--primary); color: #fff;
+    box-shadow: 0 4px 12px rgba(0, 78, 159, 0.25);
+  }
+
 
   /* ---- Category bubble picker (step 1) ---- */
   .bubble-wrap { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; margin: 20px 0 10px; }
@@ -151,6 +309,114 @@
   }
   .chip.active { background: var(--primary); border-color: var(--primary); color: #fff; }
   .chip-row-label { font-size: 0.75rem; font-weight: 700; color: var(--muted); margin: 10px 0 4px; text-transform: uppercase; letter-spacing: 0.5px; }
+
+  /* ===== Auth (login / register) — glassmorphic navy/gold ===== */
+  :root {
+    --notts-navy: #003366;
+    --notts-navy-deep: #002244;
+    --campus-gold: #c59b27;
+    --campus-gold-light: #e3c566;
+  }
+  .auth-bar {
+    display: flex; align-items: center; justify-content: flex-end; gap: 10px;
+    margin: -6px 0 14px; padding: 0; background: none;
+  }
+  .auth-bar .btn { padding: 8px 18px; font-size: 0.85rem; }
+  .auth-pill {
+    display: flex; align-items: center; gap: 10px;
+    background: linear-gradient(135deg, var(--primary), var(--primary-light));
+    color: #fff; border-radius: 999px; padding: 6px 16px 6px 7px;
+    box-shadow: 0 4px 14px rgba(0, 78, 159, 0.35);
+  }
+  .auth-avatar {
+    width: 34px; height: 34px; border-radius: 50%; flex-shrink: 0;
+    background: linear-gradient(135deg, var(--campus-gold), var(--campus-gold-light));
+    color: var(--notts-navy-deep); font-weight: 800; font-size: 0.95rem;
+    display: flex; align-items: center; justify-content: center;
+    border: 2px solid rgba(255,255,255,0.7);
+  }
+  .auth-name { font-weight: 700; font-size: 0.88rem; max-width: 160px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .btn.gold-btn {
+    background: linear-gradient(135deg, var(--campus-gold), #b08a1e) !important;
+    color: #fff !important; border: none; box-shadow: 0 3px 10px rgba(197, 155, 39, 0.35);
+  }
+  .btn.gold-btn:hover { filter: brightness(1.08); }
+
+  /* Glassmorphic auth / my-events modal */
+  .modal-backdrop.auth-backdrop {
+    background: linear-gradient(135deg, rgba(0, 34, 68, 0.55), rgba(10, 90, 165, 0.35));
+    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  }
+  .glass-card {
+    background: rgba(255, 255, 255, 0.82);
+    backdrop-filter: blur(18px) saturate(1.4); -webkit-backdrop-filter: blur(18px) saturate(1.4);
+    border: 1px solid rgba(255, 255, 255, 0.65);
+    box-shadow: 0 18px 50px rgba(0, 34, 68, 0.35), inset 0 1px 0 rgba(255,255,255,0.6);
+    border-radius: 20px !important;
+    animation: glassIn 0.28s ease;
+  }
+  @keyframes glassIn { from { opacity: 0; transform: translateY(14px) scale(0.98); } to { opacity: 1; transform: none; } }
+  .glass-card h2 { color: var(--notts-navy); }
+  .glass-card .sub { color: var(--muted); }
+  .glass-eyebrow {
+    font-size: 0.68rem; font-weight: 800; letter-spacing: 2px; text-transform: uppercase;
+    color: var(--campus-gold); margin-bottom: 4px;
+  }
+  .glass-input {
+    width: 100%; margin-top: 4px;
+    background: rgba(255, 255, 255, 0.75);
+    border: 1px solid rgba(0, 51, 102, 0.18);
+    border-bottom: 2px solid var(--notts-navy);
+    border-radius: 10px; padding: 10px 12px; font-size: 0.92rem;
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  .glass-input:focus {
+    outline: none; border-color: var(--campus-gold);
+    border-bottom-color: var(--campus-gold);
+    box-shadow: 0 2px 10px rgba(197, 155, 39, 0.25);
+  }
+  .glass-label { display: block; margin-top: 12px; font-weight: 600; font-size: 0.82rem; color: var(--notts-navy); }
+  .glass-pass-wrap { position: relative; }
+  .glass-pass-wrap input { padding-right: 44px; }
+  .glass-eye {
+    position: absolute; right: 10px; top: 50%; transform: translateY(-42%);
+    background: none; border: none; cursor: pointer; font-size: 1.05rem; padding: 2px;
+  }
+  .auth-remember {
+    display: flex; align-items: center; gap: 8px; margin-top: 14px; font-size: 0.84rem; color: var(--text);
+    cursor: pointer; user-select: none;
+  }
+  .auth-remember input { width: 16px; height: 16px; accent-color: var(--campus-gold); cursor: pointer; }
+  .auth-err { color: #dc2626; font-size: 0.82rem; margin-top: 10px; min-height: 1em; font-weight: 600; }
+  .auth-switch-row { margin-top: 14px; font-size: 0.84rem; color: var(--muted); text-align: center; }
+  .auth-switch-row a { color: var(--notts-navy); font-weight: 800; cursor: pointer; text-decoration: underline; text-decoration-color: var(--campus-gold); }
+  .auth-note {
+    font-size: 0.74rem; color: var(--muted); margin-top: 12px; text-align: center;
+    background: rgba(0, 51, 102, 0.05); border-radius: 8px; padding: 8px 10px;
+  }
+
+  /* One-click join confirmation preview */
+  .join-preview {
+    margin-top: 12px; padding: 14px 16px;
+    background: rgba(255, 255, 255, 0.85); border: 1px solid rgba(0, 51, 102, 0.15);
+    border-left: 4px solid var(--campus-gold); border-radius: 12px;
+  }
+  .join-preview-row { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; font-size: 0.88rem; }
+  .join-preview-row .k { color: var(--muted); font-weight: 600; flex-shrink: 0; }
+  .join-preview-row .v { font-weight: 700; text-align: right; word-break: break-word; }
+
+  /* My Events */
+  .me-status-hosting { background: rgba(0, 51, 102, 0.1); color: var(--notts-navy); }
+  .me-status-confirmed { background: #dcfce7; color: #166534; }
+  .me-status-pending { background: #fef3c7; color: #92400e; }
+  .me-status-completed { background: #e5e7eb; color: #4b5563; }
+  .me-card {
+    background: rgba(255, 255, 255, 0.92); border: 1px solid rgba(0, 51, 102, 0.12);
+    border-radius: 14px; padding: 14px 16px; margin-top: 10px;
+  }
+  .me-card .me-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .me-card .me-title { font-weight: 800; font-size: 0.95rem; color: var(--notts-navy); }
+  .me-card .me-meta { font-size: 0.8rem; color: var(--muted); margin-top: 5px; line-height: 1.5; }
 
   /* ---- Category color-coded badges on cards ---- */
   .cat-badge { font-size: 0.7rem; font-weight: 700; padding: 3px 10px; border-radius: 999px; color: #fff; }
@@ -400,39 +666,123 @@
 </head>
 <body>
 
-<header>
-  <h1>🎒 NottKaki</h1>
-  <p>University of Nottingham Malaysia's campus activity hub — sports, clubs, rides, movies & study sessions. Jom!</p>
+<!-- Ambient sunlit campus backdrop with organic color washes -->
+<div class="bg-washes" aria-hidden="true"><div class="wash wash-1"></div><div class="wash wash-2"></div><div class="wash wash-3"></div></div>
+
+<!-- ===== Sticky top Liquid Glass header ===== -->
+<header class="glass-header">
+  <div class="glass-header-inner">
+    <button class="glass-pill-btn" id="open-drawer-btn" onclick="openDrawer()" aria-label="Open navigation menu" title="Menu">☰</button>
+    <a href="#" class="brand" onclick="switchTab('browse');return false;">
+      <span class="brand-icon">🎒</span>
+      <span class="brand-col">
+        <span class="brand-name">NottKaki</span>
+        <span class="brand-sub">UNM Campus Hub</span>
+      </span>
+    </a>
+    <label class="header-search">
+      <span class="search-icon">🔍</span>
+      <input type="search" id="feed-search" class="glass-input" placeholder="Search activities, venues, hosts…" oninput="onFeedSearch()" aria-label="Search campus activities" />
+    </label>
+    <span class="header-spacer"></span>
+    <button class="glass-pill-btn primary" id="header-create-cta" onclick="openCreateFlow()">＋ Host Activity</button>
+    <button class="glass-pill-btn" id="auth-login-btn" onclick="openAuthModal('login')">🔑 Login</button>
+    <button class="glass-pill-btn" id="auth-user-pill" style="display:none;" onclick="openEditProfile()" title="Edit profile">
+      <span class="auth-avatar" id="auth-avatar">?</span>
+      <span class="auth-name" id="auth-name"></span>
+      <span class="club-status-pill" id="auth-club-status" style="display:none;"></span>
+    </button>
+  </div>
 </header>
 
-<main>
-  <!-- ===== What is happening now!? (default feed) ===== -->
-  <section id="section-browse">
-    <div class="chip-row-label">Category</div>
-    <div class="chip-row" id="chips-category">
-      <button class="chip active" data-cat="">All</button>
-      <button class="chip" data-cat="Sports">🏸 Sports</button>
-      <button class="chip" data-cat="Club / Society Event">🏛️ Clubs</button>
-      <button class="chip" data-cat="Split a Ride">🚗 Ride</button>
-      <button class="chip" data-cat="Movie / Hang-Out">🎬 Movie / Hang-Out</button>
-      <button class="chip" data-cat="Study / Group Session">📚 Study</button>
+<!-- ===== Slide-out left Liquid Glass drawer (hidden until ☰ pressed) ===== -->
+<dialog class="glass-drawer" id="nav-drawer" aria-label="Navigation menu">
+  <div>
+    <div class="drawer-head">
+      <div class="drawer-title-row">
+        <span class="brand-icon" style="width:34px;height:34px;font-size:1rem;">🎒</span>
+        <div>
+          <div class="brand-name" style="font-size:0.98rem;">NottKaki</div>
+          <div class="brand-sub">UNM Campus Hub</div>
+        </div>
+      </div>
+      <button class="glass-pill-btn" style="padding:6px 12px;" onclick="closeDrawer()" aria-label="Close navigation menu">✕</button>
     </div>
-    <div class="chip-row-label">Time</div>
-    <div class="chip-row" id="chips-time">
-      <button class="chip active" data-time="all">All Upcoming</button>
-      <button class="chip" data-time="today">Today</button>
-      <button class="chip" data-time="3days">Next 3 Days</button>
-      <button class="chip" data-time="month">This Month</button>
+    <nav class="drawer-nav" aria-label="Campus features">
+      <button class="drawer-item" id="drawer-item-events" onclick="drawerGo('myevents')">
+        <span class="d-icon">📋</span>
+        <span>My Events<span class="d-sub">Joined, hosted &amp; pending</span></span>
+      </button>
+      <button class="drawer-item" onclick="drawerGo('create')">
+        <span class="d-icon">➕</span>
+        <span>Create Activity<span class="d-sub">Pick from 5 categories</span></span>
+      </button>
+      <button class="drawer-item" id="drawer-item-browse" onclick="drawerGo('browse')">
+        <span class="d-icon">🔥</span>
+        <span>What's Happening<span class="d-sub">Campus activity feed</span></span>
+      </button>
+      <button class="drawer-item" id="drawer-item-nottstoday" onclick="drawerGo('nottstoday')">
+        <span class="d-icon">📸</span>
+        <span>NottsToday<span class="d-sub">Daily photo collage &amp; calendar</span></span>
+      </button>
+    </nav>
+  </div>
+  <div class="drawer-footer">
+    <div class="drawer-profile" id="drawer-profile" style="display:none;" onclick="openEditProfile()" title="Edit profile">
+      <span class="auth-avatar" id="drawer-avatar">?</span>
+      <div>
+        <div class="dp-name" id="drawer-name"></div>
+        <div class="dp-sub">Tap to edit profile &amp; preferences</div>
+      </div>
     </div>
-    <div class="toggle-row">
-      <input type="checkbox" id="f-show-past" onchange="renderGames()" />
-      <label for="f-show-past" style="margin:0;font-weight:600;">Show Past Activities</label>
+    <div class="drawer-auth-btns" id="drawer-auth-btns">
+      <button class="glass-pill-btn" onclick="closeDrawer();openAuthModal('login')">Sign In</button>
+      <button class="glass-pill-btn primary" onclick="closeDrawer();openAuthModal('register')">Register</button>
     </div>
-    <div id="games-list"></div>
-  </section>
+    <button class="glass-pill-btn" id="drawer-logout-btn" style="display:none;" onclick="authLogout();closeDrawer();">Logout</button>
+    <a href="javascript:void(0)" onclick="openAdminGate()" style="text-align:center;font-size:0.75rem;color:var(--muted);text-decoration:underline;">🔐 Admin Portal</a>
+  </div>
+</dialog>
 
-  <!-- ===== NottsToday (live daily campus collage) ===== -->
-  <section id="section-nottstoday" style="display:none;">
+  <div class="main-grid">
+
+    <!-- ===== Browse Feed ("What's Happening") — primary main-page view ===== -->
+    <section class="col-feed" id="section-browse">
+      <!-- Hero Liquid Glass surface -->
+      <div class="glass hero-glass" style="margin-bottom:22px;">
+        <div class="hero-eyebrow-row">
+          <span class="hero-chip" id="hero-date-chip">UNM · CAMPUS</span>
+          <span class="hero-chip tertiary"><span class="pulse-dot"></span><span id="hero-live-count">0 live now</span></span>
+        </div>
+        <h1 style="font-size:1.7rem;line-height:1.2;color:var(--text);">This week on campus</h1>
+        <p style="font-size:0.95rem;color:var(--muted);line-height:1.5;">Join sports sessions, club events, rides, movies &amp; study groups — or host your own. Jom!</p>
+        <div class="chip-row-label" style="margin-top:4px;">Category</div>
+        <div class="chip-row" id="chips-category">
+          <button class="chip active" data-cat="">All</button>
+          <button class="chip" data-cat="Sports">🏸 Sports</button>
+          <button class="chip" data-cat="Club / Society Event">🏛️ Clubs</button>
+          <button class="chip" data-cat="Split a Ride">🚗 Ride</button>
+          <button class="chip" data-cat="Movie / Hang-Out">🎬 Movie / Hang-Out</button>
+          <button class="chip" data-cat="Study / Group Session">📚 Study</button>
+          <button class="chip reco-chip" data-cat="__recommended__" id="chip-recommended">✨ Recommended for You</button>
+        </div>
+        <div class="chip-row-label">Time</div>
+        <div class="chip-row" id="chips-time">
+          <button class="chip active" data-time="all">All Upcoming</button>
+          <button class="chip" data-time="today">Today</button>
+          <button class="chip" data-time="3days">Next 3 Days</button>
+          <button class="chip" data-time="month">This Month</button>
+        </div>
+        <div class="toggle-row">
+          <input type="checkbox" id="f-show-past" onchange="renderGames()" />
+          <label for="f-show-past" style="margin:0;font-weight:600;">Show Past Activities</label>
+        </div>
+      </div>
+      <div id="games-list"></div>
+    </section>
+
+    <!-- ===== NottsToday (full-width when tab active) ===== -->
+    <section id="section-nottstoday" class="col-feed" style="display:none; grid-column: 1 / -1;">
     <div class="card nottstoday-card">
       <div class="big-icon">📸</div>
       <h2>NottsToday</h2>
@@ -455,6 +805,8 @@
       <a href="javascript:void(0)" id="nt-save-btn" style="display:block;margin-top:8px;font-size:0.82rem;color:var(--muted);text-decoration:underline;" onclick="ntSaveDailyCollage()">🗄️ Save Today's Collage to Archive (admin)</a>
     </div>
   </section>
+
+  </div><!-- /main-grid -->
 
   <!-- ===== NottsToday Photo Calendar modal ===== -->
   <div class="modal-backdrop" id="nt-calendar-modal">
@@ -498,15 +850,203 @@
     </div>
   </div>
 
-  <!-- ===== Host an Activity (legacy tab, now opened via the + FAB) ===== -->
+  <!-- ===== Host an Activity (legacy tab, now opened via the + FAB / drawer / header) ===== -->
 </main>
+<!-- ===== Admin Portal (Nottadmin) ===== -->
+<div style="text-align:center;padding:10px 0 30px;font-size:0.8rem;">
+  <a href="javascript:void(0)" onclick="openAdminGate()" style="color:var(--muted);text-decoration:underline;">🔐 Admin Portal</a>
+</div>
 
-<!-- ===== Bottom navigation ===== -->
-<nav class="bottom-nav">
-  <button id="nav-feed" class="active" onclick="switchTab('browse')"><span class="nav-icon">🔥</span>What's Happening</button>
-  <button id="nav-create" class="nav-fab" onclick="openCreateFlow()">+</button>
-  <button id="nav-nottstoday" onclick="switchTab('nottstoday')"><span class="nav-icon">📸</span>NottsToday</button>
-</nav>
+<div class="modal-backdrop auth-backdrop" id="admin-gate-modal">
+  <div class="modal glass-card" style="max-width:360px;">
+    <div class="glass-eyebrow">🔐 NottKaki Admin</div>
+    <h2>Admin Sign In</h2>
+    <p class="sub">Restricted access — administrators only.</p>
+    <label class="glass-label" for="admin-user">Username</label>
+    <input type="text" id="admin-user" class="glass-input" autocomplete="off" />
+    <label class="glass-label" for="admin-pass">Password</label>
+    <div class="glass-pass-wrap">
+      <input type="password" id="admin-pass" class="glass-input" autocomplete="off" />
+    </div>
+    <div class="auth-err" id="admin-gate-error"></div>
+    <button class="btn gold-btn" onclick="adminSignIn()">🔐 Sign In</button>
+    <button class="btn secondary" style="margin-top:8px;" onclick="closeModal('admin-gate-modal')">Close</button>
+  </div>
+</div>
+
+<div class="modal-backdrop auth-backdrop" id="admin-dashboard-modal">
+  <div class="modal glass-card" style="max-width:720px;">
+    <div class="glass-eyebrow">🔐 NottKaki Admin</div>
+    <h2>Administrator Dashboard</h2>
+    <div style="display:flex;justify-content:flex-end;margin-top:-30px;">
+      <button class="glass-pill-btn" onclick="adminSignOut()">Sign Out Admin</button>
+    </div>
+    <div class="chip-row" id="admin-tabs" style="margin-top:10px;">
+      <button class="chip active" data-atab="clubs" onclick="adminSwitchTab('clubs')">🏛️ Club Accounts</button>
+      <button class="chip" data-atab="events" onclick="adminSwitchTab('events')">📋 Events</button>
+      <button class="chip" data-atab="posts" onclick="adminSwitchTab('posts')">📸 NottsToday</button>
+    </div>
+    <div id="admin-panel" style="margin-top:12px;max-height:60vh;overflow-y:auto;"></div>
+    <button class="btn secondary" style="margin-top:12px;" onclick="closeModal('admin-dashboard-modal')">Close</button>
+  </div>
+</div>
+
+<!-- ===== Login / Register modal (glassmorphic) ===== -->
+<div class="modal-backdrop auth-backdrop" id="auth-modal">
+  <div class="modal glass-card" style="max-width:420px;">
+    <div class="glass-eyebrow">🎒 NottKaki · UNM</div>
+    <h2 id="auth-title">Welcome back</h2>
+    <p class="sub" id="auth-subtitle">Log in once — we'll remember this device for 30 days.</p>
+
+    <div id="auth-register-fields" style="display:none;">
+      <label class="glass-label" for="auth-fullname">Full Name</label>
+      <input type="text" id="auth-fullname" class="glass-input" placeholder="e.g. Wei Ming Tan" maxlength="60" />
+
+      <label class="glass-label" for="auth-nickname">Preferred Name / Nickname</label>
+      <input type="text" id="auth-nickname" class="glass-input" placeholder="e.g. Wei" maxlength="30" />
+
+      <label class="glass-label" for="auth-whatsapp">WhatsApp Number</label>
+      <div style="display:flex;gap:8px;">
+        <select id="auth-cc" class="glass-input" style="flex:0 0 130px;">
+          <option value="60" selected>+60 (MY)</option>
+          <option value="65">+65 (SG)</option>
+          <option value="62">+62 (ID)</option>
+          <option value="66">+66 (TH)</option>
+          <option value="44">+44 (UK)</option>
+          <option value="1">+1 (US/CA)</option>
+          <option value="61">+61 (AU)</option>
+          <option value="86">+86 (CN)</option>
+          <option value="91">+91 (IN)</option>
+          <option value="other">Other…</option>
+        </select>
+        <input id="auth-cc-custom" type="text" inputmode="numeric" class="glass-input" placeholder="Code" style="flex:0 0 80px;display:none;" maxlength="5" />
+        <input id="auth-whatsapp" type="tel" inputmode="numeric" class="glass-input" placeholder="e.g. 123456789" style="flex:1;" />
+      </div>
+      <div class="auth-note" style="text-align:left;margin-top:6px;">For +60: enter e.g. 123456789 (no leading 0). Other countries: 8–15 digits total.</div>
+
+      <label class="glass-label">Preferred Event Categories <span style="font-weight:400;color:var(--muted);">(optional — powers "Recommended for You")</span></label>
+      <div class="prefcat-wrap" id="auth-prefcats">
+        <button type="button" class="prefcat-chip" data-cat="Sports">🏸 Sports</button>
+        <button type="button" class="prefcat-chip" data-cat="Club / Society Event">🏛️ Clubs</button>
+        <button type="button" class="prefcat-chip" data-cat="Split a Ride">🚗 Ride</button>
+        <button type="button" class="prefcat-chip" data-cat="Movie / Hang-Out">🎬 Movie / Hang-Out</button>
+        <button type="button" class="prefcat-chip" data-cat="Study / Group Session">📚 Study</button>
+      </div>
+
+      <label class="glass-label">Account Type</label>
+      <div class="prefcat-wrap" id="auth-acctype">
+        <button type="button" class="prefcat-chip on" data-acctype="student">🎓 Student Account</button>
+        <button type="button" class="prefcat-chip" data-acctype="club_society">🏛️ Club &amp; Society Account</button>
+      </div>
+      <div class="auth-note" id="auth-acctype-note" style="display:none;text-align:left;">Club &amp; Society accounts can host Club &amp; Events Society events after admin approval. You can still join events while pending.</div>
+      <div id="auth-club-fields" style="display:none;">
+        <label class="glass-label" for="auth-clubname">Club / Society Name</label>
+        <input type="text" id="auth-clubname" class="glass-input" placeholder="e.g. UNM Debate Society" maxlength="80" />
+        <label class="glass-label" for="auth-clubrole">Role / Position</label>
+        <input type="text" id="auth-clubrole" class="glass-input" placeholder="e.g. President, Event Director" maxlength="60" />
+      </div>
+    </div>
+
+    <label class="glass-label" for="auth-email">Student / User Email</label>
+    <input type="email" id="auth-email" class="glass-input" placeholder="you@nottingham.edu.my" />
+
+    <label class="glass-label" for="auth-password">Password</label>
+    <div class="glass-pass-wrap">
+      <input type="password" id="auth-password" class="glass-input" placeholder="Min. 6 characters" />
+      <button type="button" class="glass-eye" onclick="toggleAuthPassword()" title="Show / hide password">👁️</button>
+    </div>
+
+    <label class="auth-remember" id="auth-remember-row">
+      <input type="checkbox" id="auth-remember" checked /> Remember me on this device (30 days)
+    </label>
+
+    <div class="auth-err" id="auth-error"></div>
+
+    <button class="btn" id="auth-submit" style="margin-top:8px;" onclick="authSubmit()">Login</button>
+    <div class="auth-switch-row">
+      <span id="auth-switch-text">New here?</span> <a id="auth-switch-link" onclick="authToggleMode()">Create an account</a>
+    </div>
+    <p class="auth-note">🔒 Your password is hashed before storage — never saved in plain text. With Remember Me, a secure session cookie keeps you logged in across refreshes and new tabs.</p>
+    <button class="btn secondary" style="margin-top:10px;" onclick="closeAuthModal()">Close</button>
+  </div>
+</div>
+
+<!-- ===== One-click join confirmation preview ===== -->
+<div class="modal-backdrop auth-backdrop" id="join-confirm-modal">
+  <div class="modal glass-card" style="max-width:400px;">
+    <div class="glass-eyebrow">⚡ One-Click Signup</div>
+    <h2>Confirm your details</h2>
+    <p class="sub" id="join-confirm-label"></p>
+    <div class="join-preview" id="join-confirm-details"></div>
+    <p class="auth-note" id="join-confirm-mode-note"></p>
+    <button class="btn gold-btn" id="join-confirm-btn" onclick="confirmJoinSubmit()">✅ Confirm &amp; Sign Up</button>
+    <div style="display:flex;gap:8px;margin-top:8px;">
+      <button class="btn secondary" style="flex:1;" onclick="editProfileFromJoin()">✏️ Edit Profile</button>
+      <button class="btn secondary" style="flex:1;" onclick="closeModal('join-confirm-modal')">Cancel</button>
+    </div>
+    <p class="error-msg" id="join-confirm-error"></p>
+  </div>
+</div>
+
+<!-- ===== My Events (participated events) ===== -->
+<div class="modal-backdrop auth-backdrop" id="myevents-modal">
+  <div class="modal glass-card" style="max-width:520px;">
+    <div class="glass-eyebrow">📋 Your Journey</div>
+    <h2>My Events</h2>
+    <p class="sub">Everything you've hosted, joined, or requested — upcoming and past.</p>
+    <div id="myevents-list"></div>
+    <button class="btn secondary" style="margin-top:14px;" onclick="closeModal('myevents-modal')">Close</button>
+  </div>
+</div>
+
+<!-- ===== Edit Profile & Event Preferences (Liquid Glass) ===== -->
+<div class="modal-backdrop auth-backdrop" id="profile-modal">
+  <div class="modal glass-card" style="max-width:420px;">
+    <div class="glass-eyebrow">✏️ Your Profile</div>
+    <h2>Edit Profile</h2>
+    <p class="sub">Update your details &amp; preferred categories — powers "Recommended for You".</p>
+
+    <label class="glass-label" for="ep-fullname">Full Name</label>
+    <input type="text" id="ep-fullname" class="glass-input" maxlength="60" />
+
+    <label class="glass-label" for="ep-nickname">Preferred Name / Nickname</label>
+    <input type="text" id="ep-nickname" class="glass-input" maxlength="30" />
+
+    <label class="glass-label" for="ep-email">Email</label>
+    <input type="email" id="ep-email" class="glass-input" />
+
+    <label class="glass-label" for="ep-whatsapp">WhatsApp Number</label>
+    <div style="display:flex;gap:8px;">
+      <select id="ep-cc" class="glass-input" style="flex:0 0 130px;">
+        <option value="60" selected>+60 (MY)</option>
+        <option value="65">+65 (SG)</option>
+        <option value="62">+62 (ID)</option>
+        <option value="66">+66 (TH)</option>
+        <option value="44">+44 (UK)</option>
+        <option value="1">+1 (US/CA)</option>
+        <option value="61">+61 (AU)</option>
+        <option value="86">+86 (CN)</option>
+        <option value="91">+91 (IN)</option>
+        <option value="other">Other…</option>
+      </select>
+      <input id="ep-cc-custom" type="text" inputmode="numeric" class="glass-input" placeholder="Code" style="flex:0 0 80px;display:none;" maxlength="5" />
+      <input id="ep-whatsapp" type="tel" inputmode="numeric" class="glass-input" style="flex:1;" />
+    </div>
+
+    <label class="glass-label">Preferred Event Categories</label>
+    <div class="prefcat-wrap" id="ep-prefcats">
+      <button type="button" class="prefcat-chip" data-cat="Sports">🏸 Sports</button>
+      <button type="button" class="prefcat-chip" data-cat="Club / Society Event">🏛️ Clubs</button>
+      <button type="button" class="prefcat-chip" data-cat="Split a Ride">🚗 Ride</button>
+      <button type="button" class="prefcat-chip" data-cat="Movie / Hang-Out">🎬 Movie / Hang-Out</button>
+      <button type="button" class="prefcat-chip" data-cat="Study / Group Session">📚 Study</button>
+    </div>
+
+    <div class="auth-err" id="ep-error"></div>
+    <button class="btn gold-btn" id="ep-save" style="margin-top:10px;" onclick="saveProfileEdits()">💾 Save Changes</button>
+    <button class="btn secondary" style="margin-top:8px;" onclick="closeModal('profile-modal')">Close</button>
+  </div>
+</div>
 
 <!-- ===== Create Activity drawer (bubble picker + tailored form) ===== -->
 <div class="modal-backdrop" id="create-modal">
@@ -517,7 +1057,7 @@
       <p class="sub">Tap a bubble to pick your activity type.</p>
       <div class="bubble-wrap">
         <div class="bubble" onclick="selectCategory('Sports')"><div class="b-icon">🏸</div><div class="b-label">Sports</div></div>
-        <div class="bubble" onclick="selectCategory('Club / Society Event')"><div class="b-icon">🏛️</div><div class="b-label">Club &amp; Society Event</div></div>
+        <div class="bubble" id="bubble-club" data-club-bubble="1" style="display:none;" onclick="selectCategory('Club / Society Event')"><div class="b-icon">🏛️</div><div class="b-label">Club &amp; Society Event</div></div>
         <div class="bubble" onclick="selectCategory('Split a Ride')"><div class="b-icon">🚗</div><div class="b-label">Split a Ride</div></div>
         <div class="bubble" onclick="selectCategory('Movie / Hang-Out')"><div class="b-icon">🎬</div><div class="b-label">Movie / Hang-Out</div></div>
         <div class="bubble" onclick="selectCategory('Study / Group Session')"><div class="b-icon">📚</div><div class="b-label">Study / Group Session</div></div>
@@ -578,6 +1118,10 @@
     <div class="helper">Please enter a contactable WhatsApp number to ensure smooth game coordination.</div>
     <label for="j-email">Your Email <span style="font-weight:400;color:var(--muted);">(you'll be notified when approved)</span></label>
     <input id="j-email" type="email" placeholder="e.g. ali@gmail.com" />
+    <div class="helper" id="join-login-prompt" style="display:none;background:rgba(0,51,102,0.06);border-color:rgba(197,155,39,0.5);">
+      💡 <strong>Log in for one-click signups!</strong> Your details are saved so you never re-type them.
+      <a href="javascript:void(0)" style="font-weight:800;color:var(--primary);" onclick="openAuthFromJoin()">Login / Register →</a>
+    </div>
     <button class="btn" onclick="submitJoinRequest()">Send Request</button>
     <button class="btn secondary" onclick="closeModal('join-modal')">Cancel</button>
     <p class="error-msg" id="join-error"></p>
@@ -643,7 +1187,7 @@
   import { getAnalytics } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-analytics.js";
   import {
     getFirestore, collection, addDoc, onSnapshot, doc, updateDoc, deleteDoc, serverTimestamp, query, orderBy, where,
-    setDoc, getDocs
+    setDoc, getDocs, getDoc
   } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
   const firebaseConfig = {
@@ -689,11 +1233,481 @@
   // Not surfaced anywhere in the UI — owners only.
   const UNIVERSAL_ACCESS_CODE = "NottKaki01";
 
+  // ============================================================
+  // AUTH — Login / Registration with cookie-persisted sessions.
+  //  • Profiles live in Firestore `notts_users/` (hashed passwords, normalized WhatsApp).
+  //  • Sessions: `auth_sessions/` docs; a 30-day `nottkaki_session` cookie holds the
+  //    token so returning users are signed in automatically across refreshes/tabs.
+  //  • Logged-in users get one-click activity signup (prefilled + confirmation preview),
+  //    a My Events dashboard, and header profile pill.
+  // ============================================================
+  const SESSION_COOKIE_NAME = "nottkaki_session";
+  const SESSION_DAYS = 30;
+
+  // Full profile of the signed-in user (Firestore notts_users doc fields)
+  let currentUser = null; // { uid, fullName, nickname, email, whatsapp }
+
+  function setCookie(name, value, days) {
+    const expires = new Date(Date.now() + days * 864e5).toUTCString();
+    document.cookie = `${name}=${encodeURIComponent(value)}; expires=${expires}; path=/; SameSite=Lax`;
+  }
+  function getCookie(name) {
+    const match = document.cookie.match(new RegExp("(?:^|; )" + name + "=([^;]*)"));
+    return match ? decodeURIComponent(match[1]) : null;
+  }
+  function deleteCookie(name) {
+    document.cookie = `${name}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/; SameSite=Lax`;
+  }
+
+  async function hashPassword(password, saltHex) {
+    const data = new TextEncoder().encode(saltHex + ":" + password);
+    const buf = await crypto.subtle.digest("SHA-256", data);
+    return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, "0")).join("");
+  }
+  function randomSalt() {
+    return [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, "0")).join("");
+  }
+  function randomToken() {
+    return [...crypto.getRandomValues(new Uint8Array(32))].map(b => b.toString(16).padStart(2, "0")).join("");
+  }
+
+  // ---- Header auth state: Login button vs profile pill (+ drawer footer) ----
+  function updateAuthBar() {
+    const loggedIn = !!currentUser;
+    const loginBtn = document.getElementById("auth-login-btn");
+    const pill = document.getElementById("auth-user-pill");
+    if (loginBtn) loginBtn.style.display = loggedIn ? "none" : "";
+    if (pill) pill.style.display = loggedIn ? "inline-flex" : "none";
+    const drawerProfile = document.getElementById("drawer-profile");
+    const drawerAuthBtns = document.getElementById("drawer-auth-btns");
+    const drawerLogout = document.getElementById("drawer-logout-btn");
+    if (drawerProfile) drawerProfile.style.display = loggedIn ? "flex" : "none";
+    if (drawerAuthBtns) drawerAuthBtns.style.display = loggedIn ? "none" : "grid";
+    if (drawerLogout) drawerLogout.style.display = loggedIn ? "" : "none";
+    if (loggedIn) {
+      const name = currentUser.nickname || currentUser.fullName || "Kaki";
+      const initial = name.trim().charAt(0).toUpperCase() || "?";
+      for (const [idName, idAvatar] of [["auth-name", "auth-avatar"], ["drawer-name", "drawer-avatar"]]) {
+        const n = document.getElementById(idName), a = document.getElementById(idAvatar);
+        if (n) n.textContent = name;
+        if (a) a.textContent = initial;
+      }
+    }
+    // Club & Society account status pill (pending/approved)
+    const cs = document.getElementById("auth-club-status");
+    if (cs) {
+      if (loggedIn && currentUser.accountType === "club_society") {
+        cs.style.display = "";
+        if (currentUser.clubStatus === "approved") {
+          cs.className = "club-status-pill approved";
+          cs.textContent = "🏛️ Club & Society (Approved)";
+        } else {
+          cs.className = "club-status-pill";
+          cs.textContent = "🏛️ Club & Society (Pending Admin Approval)";
+        }
+      } else {
+        cs.style.display = "none";
+      }
+    }
+  }
+
+  // ---- Club & Society hosting permissions ----
+  // Normal students and guests can host the 4 non-club categories directly.
+  // Only approved Club & Society accounts (clubStatus === "approved") may host
+  // Club & Events Society events; pending/rejected accounts and guests cannot.
+
+  function canHostClubEvent() {
+    return !!(currentUser && currentUser.accountType === "club_society" && currentUser.clubStatus === "approved");
+  }
+  function isClubCategory(cat) { return cat === "Club / Society Event"; }
+  const CLUB_CATEGORY = "Club / Society Event";
+
+  // Show/hide the Club & Society bubble in the Create Activity picker based on the
+  // signed-in account's permissions (guests and students never see it).
+  function syncClubCategoryVisibility() {
+    const bubble = document.getElementById("bubble-club");
+    if (bubble) bubble.style.display = canHostClubEvent() ? "" : "none";
+    // Drawer Create Activity submenu uses the same bubbles container, so this covers both.
+  }
+  window.syncClubCategoryVisibility = syncClubCategoryVisibility;
+
+  // ---- Auth modal (Login and Register) ----
+  function openAuthModal(mode) {
+    setAuthMode(mode === "register" ? "register" : "login");
+    document.getElementById("auth-error").textContent = "";
+    // Prefill from any saved guest contact for convenience.
+    try {
+      const saved = JSON.parse(localStorage.getItem("nottkaki_user_contact") || "null");
+      const emailEl = document.getElementById("auth-email");
+      if (saved && saved.email && !emailEl.value) emailEl.value = saved.email;
+    } catch (e) { /* ignore */ }
+    document.getElementById("auth-modal").classList.add("open");
+  }
+  function closeAuthModal() {
+    document.getElementById("auth-modal").classList.remove("open");
+  }
+  window.openAuthModal = openAuthModal;
+  window.closeAuthModal = closeAuthModal;
+
+  let authIsSignup = false;
+  function setAuthMode(mode) {
+    authIsSignup = mode === "register";
+    document.getElementById("auth-title").textContent = authIsSignup ? "Create your account" : "Welcome back";
+    document.getElementById("auth-subtitle").textContent = authIsSignup
+      ? "Join NottKaki — one login unlocks one-click signups & My Events."
+      : "Log in once — we'll remember this device for 30 days.";
+    document.getElementById("auth-register-fields").style.display = authIsSignup ? "" : "none";
+    document.getElementById("auth-submit").textContent = authIsSignup ? "Sign Up" : "Login";
+    document.getElementById("auth-switch-text").textContent = authIsSignup ? "Already have an account?" : "New here?";
+    document.getElementById("auth-switch-link").textContent = authIsSignup ? "Log in instead" : "Create an account";
+    document.getElementById("auth-error").textContent = "";
+    if (authIsSignup) {
+      try {
+        const saved = JSON.parse(localStorage.getItem("nottkaki_user_contact") || "null");
+        if (saved) {
+          if (saved.name && !document.getElementById("auth-fullname").value) document.getElementById("auth-fullname").value = saved.name;
+          if (saved.whatsapp && !document.getElementById("auth-whatsapp").value) document.getElementById("auth-whatsapp").value = saved.whatsapp;
+        }
+      } catch (e) { /* ignore */ }
+      if (typeof syncAllCcCustom === "function") syncAllCcCustom();
+    }
+  }
+  function authToggleMode() {
+    setAuthMode(authIsSignup ? "login" : "register");
+  }
+  window.authToggleMode = authToggleMode;
+
+  function toggleAuthPassword() {
+    const input = document.getElementById("auth-password");
+    input.type = input.type === "password" ? "text" : "password";
+  }
+  window.toggleAuthPassword = toggleAuthPassword;
+
+  // Preferred-categories chip toggles (register form + edit profile modal)
+  function wirePrefCatChips(containerId) {
+    const wrap = document.getElementById(containerId);
+    if (!wrap) return;
+    wrap.querySelectorAll(".prefcat-chip").forEach(chip => {
+      chip.addEventListener("click", () => chip.classList.toggle("on"));
+    });
+  }
+  function getPrefCatSelection(containerId) {
+    const wrap = document.getElementById(containerId);
+    return wrap ? [...wrap.querySelectorAll(".prefcat-chip.on")].map(c => c.dataset.cat) : [];
+  }
+  function setPrefCatSelection(containerId, cats) {
+    const wrap = document.getElementById(containerId);
+    if (!wrap) return;
+    wrap.querySelectorAll(".prefcat-chip").forEach(c => c.classList.toggle("on", (cats || []).includes(c.dataset.cat)));
+  }
+  wirePrefCatChips("auth-prefcats");
+
+  // ---- Account type selection (student vs club_society) ----
+  // Club & Society signups require admin approval: profile is saved with
+  // clubStatus: "pending" and can join immediately but cannot host club events
+  // until an admin approves (clubStatus: "approved").
+  function wireAccountTypeChips() {
+    const wrap = document.getElementById("auth-acctype");
+    if (!wrap) return;
+    wrap.querySelectorAll(".prefcat-chip").forEach(chip => {
+      chip.addEventListener("click", () => {
+        wrap.querySelectorAll(".prefcat-chip").forEach(c => c.classList.remove("on"));
+        chip.classList.add("on");
+        const isClub = chip.dataset.acctype === "club_society";
+        const clubFields = document.getElementById("auth-club-fields");
+        const note = document.getElementById("auth-acctype-note");
+        if (clubFields) clubFields.style.display = isClub ? "" : "none";
+        if (note) note.style.display = isClub ? "" : "none";
+      });
+    });
+  }
+  function getSelectedAccountType() {
+    const on = document.querySelector("#auth-acctype .prefcat-chip.on");
+    return on ? on.dataset.acctype : "student";
+  }
+  function setAccountTypeSelection(t) {
+    const wrap = document.getElementById("auth-acctype");
+    if (!wrap) return;
+    wrap.querySelectorAll(".prefcat-chip").forEach(c => c.classList.toggle("on", c.dataset.acctype === t));
+    const isClub = t === "club_society";
+    const clubFields = document.getElementById("auth-club-fields");
+    const note = document.getElementById("auth-acctype-note");
+    if (clubFields) clubFields.style.display = isClub ? "" : "none";
+    if (note) note.style.display = isClub ? "" : "none";
+  }
+  wireAccountTypeChips();
+
+  // ---- Edit Profile modal (opens from the header avatar pill / drawer profile card) ----
+  function openEditProfile() {
+    if (!currentUser) { openAuthModal("login"); return; }
+    const u = currentUser;
+    document.getElementById("ep-fullname").value = u.fullName || "";
+    document.getElementById("ep-nickname").value = u.nickname || "";
+    document.getElementById("ep-email").value = u.email || "";
+    document.getElementById("ep-whatsapp").value = u.whatsapp || "";
+    // Resolve stored digits back to a CC preset when possible
+    const wa = String(u.whatsapp || "");
+    const presets = [...document.getElementById("ep-cc").options].map(o => o.value).filter(v => v !== "other");
+    const match = presets.find(p => p !== "60" && wa.startsWith(p)) || (wa.startsWith("60") ? "60" : "60");
+    document.getElementById("ep-cc").value = match;
+    document.getElementById("ep-cc-custom").value = match === "other" ? "" : "";
+    if (typeof syncAllCcCustom === "function") syncAllCcCustom();
+    setPrefCatSelection("ep-prefcats", u.prefCategories || []);
+    document.getElementById("ep-error").textContent = "";
+    wirePrefCatChips("ep-prefcats");
+    document.getElementById("profile-modal").classList.add("open");
+  }
+  window.openEditProfile = openEditProfile;
+
+  async function saveProfileEdits() {
+    if (!currentUser) return;
+    const errEl = document.getElementById("ep-error");
+    errEl.textContent = "";
+    const fullName = document.getElementById("ep-fullname").value.trim();
+    const nickname = document.getElementById("ep-nickname").value.trim() || fullName;
+    const email = document.getElementById("ep-email").value.trim().toLowerCase();
+    const ccSel = document.getElementById("ep-cc").value;
+    const ccCode = ccSel === "other" ? document.getElementById("ep-cc-custom").value.trim() : ccSel;
+    const whatsapp = normalizeWhatsapp(document.getElementById("ep-whatsapp").value, ccCode);
+    const prefCategories = getPrefCatSelection("ep-prefcats");
+
+    if (!fullName) { errEl.textContent = "Please enter your full name."; return; }
+    if (!whatsapp) { errEl.textContent = "WhatsApp number invalid. For +60: enter e.g. 123456789 (no leading 0). Other countries: 8–15 digits total."; return; }
+    if (!isValidEmail(email)) { errEl.textContent = "Please enter a valid email address."; return; }
+
+    const btn = document.getElementById("ep-save");
+    btn.disabled = true;
+    btn.textContent = "Saving...";
+    try {
+      await updateDoc(doc(db, "notts_users", currentUser.uid), {
+        fullName, nickname, email, whatsapp,
+        countryCode: String(ccCode).replace(/\D/g, "") || "60",
+        prefCategories
+      });
+      currentUser = { ...currentUser, fullName, nickname, email, whatsapp, prefCategories };
+      updateAuthBar();
+      syncContactFromUser();
+      syncClubCategoryVisibility();
+      renderGames(); // re-render so Recommended filter reflects new prefs
+      closeModal("profile-modal");
+      showToast("✅ Profile updated!");
+    } catch (e) {
+      console.warn("profile save error:", e);
+      errEl.textContent = "Could not save your profile — check your connection.";
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "💾 Save Changes";
+    }
+  }
+  window.saveProfileEdits = saveProfileEdits;
+
+  async function authSubmit() {
+    const errEl = document.getElementById("auth-error");
+    errEl.textContent = "";
+    const email = document.getElementById("auth-email").value.trim().toLowerCase();
+    const password = document.getElementById("auth-password").value;
+    const remember = document.getElementById("auth-remember").checked;
+
+    if (authIsSignup) {
+      const fullName = document.getElementById("auth-fullname").value.trim();
+      const nickname = document.getElementById("auth-nickname").value.trim() || fullName;
+      const accSel = document.getElementById("auth-cc").value;
+      const accCode = accSel === "other" ? document.getElementById("auth-cc-custom").value.trim() : accSel;
+      const whatsapp = normalizeWhatsapp(document.getElementById("auth-whatsapp").value, accCode);
+
+      if (!fullName) { errEl.textContent = "Please enter your full name."; return; }
+      if (!whatsapp) { errEl.textContent = "WhatsApp number invalid. For +60: enter e.g. 123456789 (no leading 0). Other countries: 8–15 digits total."; return; }
+      if (!isValidEmail(email)) { errEl.textContent = "Please enter a valid email address."; return; }
+      if (password.length < 6) { errEl.textContent = "Password must be at least 6 characters."; return; }
+
+      const btn = document.getElementById("auth-submit");
+      btn.disabled = true;
+      btn.textContent = "Signing up...";
+      try {
+        const existing = await getDocs(query(collection(db, "notts_users"), where("email", "==", email)));
+        if (!existing.empty) {
+          errEl.textContent = "An account with this email already exists — try logging in.";
+          return;
+        }
+        const salt = randomSalt();
+        const hash = await hashPassword(password, salt);
+        const prefCategories = getPrefCatSelection("auth-prefcats");
+        // Account type: student accounts are active immediately; Club & Society
+        // signups start as clubStatus "pending" and need admin approval to host.
+        const accountType = getSelectedAccountType();
+        const isClubAccount = accountType === "club_society";
+        const clubName = isClubAccount ? document.getElementById("auth-clubname").value.trim() : "";
+        const clubRole = isClubAccount ? document.getElementById("auth-clubrole").value.trim() : "";
+        if (isClubAccount && !clubName) { errEl.textContent = "Please enter your Club / Society name."; return; }
+        if (isClubAccount && !clubRole) { errEl.textContent = "Please enter your Role / Position in the club."; return; }
+        const docRef = await addDoc(collection(db, "notts_users"), {
+          fullName, nickname, email, whatsapp,
+          countryCode: String(accCode).replace(/\D/g, "") || "60",
+          prefCategories,
+          accountType,
+          clubStatus: isClubAccount ? "pending" : "none",
+          clubName: isClubAccount ? clubName : "",
+          clubRole: isClubAccount ? clubRole : "",
+          salt, passwordHash: hash,
+          createdAt: serverTimestamp()
+        });
+        await startSession(docRef.id, { fullName, nickname, email, whatsapp, prefCategories, accountType, clubStatus: isClubAccount ? "pending" : "none", clubName, clubRole }, remember);
+        if (isClubAccount) {
+          showToast(`🏛️ Welcome, ${nickname}! Your Club & Society account is pending admin approval — you can join events now.`);
+        } else {
+          showToast(`🎉 Welcome to NottKaki, ${nickname}! You're logged in.`);
+        }
+        closeAuthModal();
+        document.getElementById("auth-password").value = "";
+      } catch (e) {
+        console.warn("register error:", e);
+        errEl.textContent = "Could not create your account — check your connection and try again.";
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Sign Up";
+      }
+      return;
+    }
+
+    // ---- Login ----
+    if (!isValidEmail(email)) { errEl.textContent = "Please enter a valid email address."; return; }
+    if (!password) { errEl.textContent = "Please enter your password."; return; }
+    const btn = document.getElementById("auth-submit");
+    btn.disabled = true;
+    btn.textContent = "Logging in...";
+    try {
+      const existing = await getDocs(query(collection(db, "notts_users"), where("email", "==", email)));
+      if (existing.empty) {
+        errEl.textContent = "No account found with this email — sign up first?";
+        return;
+      }
+      const uDoc = existing.docs[0];
+      const u = uDoc.data();
+      const hash = await hashPassword(password, u.salt || "");
+      if (hash !== u.passwordHash) {
+        errEl.textContent = "Incorrect password. Please try again.";
+        return;
+      }
+      const profile = {
+        fullName: u.fullName || "", nickname: u.nickname || u.fullName || "Kaki",
+        email: u.email || email, whatsapp: u.whatsapp || "",
+        prefCategories: Array.isArray(u.prefCategories) ? u.prefCategories : [],
+        accountType: u.accountType || "student",
+        clubStatus: u.clubStatus || (u.accountType === "club_society" ? "pending" : "none"),
+        clubName: u.clubName || "", clubRole: u.clubRole || ""
+      };
+
+      await startSession(uDoc.id, profile, remember);
+      // Keep in-memory prefs fresh for the Recommended filter
+      currentUser.prefCategories = profile.prefCategories;
+      showToast(`👋 Welcome back, ${profile.nickname}!`);
+      closeAuthModal();
+      document.getElementById("auth-password").value = "";
+    } catch (e) {
+      console.warn("login error:", e);
+      errEl.textContent = "Something went wrong — check your connection and try again.";
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Login";
+    }
+  }
+  window.authSubmit = authSubmit;
+
+  // Create a session doc (+ optional 30-day cookie when Remember Me / by default)
+  // and flip the UI into signed-in state.
+  async function startSession(uid, profile, remember = true) {
+    const token = randomToken();
+    const expiresAt = Date.now() + SESSION_DAYS * 864e5;
+    await setDoc(doc(db, "auth_sessions", token), {
+      uid, email: profile.email,
+      createdAt: serverTimestamp(),
+      expiresAt: expiresAt
+    });
+    if (remember) setCookie(SESSION_COOKIE_NAME, token, SESSION_DAYS);
+    currentUser = { uid, ...profile };
+    updateAuthBar();
+    syncContactFromUser();
+    syncClubCategoryVisibility();
+  }
+
+  // On page load: validate the remember-me cookie token, restore the profile from
+  // Firestore `notts_users/`, and keep the user signed in without asking again.
+  async function tryRestoreSession() {
+    try {
+      const token = getCookie(SESSION_COOKIE_NAME);
+      if (!token) return;
+      const s = await getDoc(doc(db, "auth_sessions", token));
+      if (!s.exists()) { deleteCookie(SESSION_COOKIE_NAME); return; }
+      const data = s.data();
+      if (!data.expiresAt || data.expiresAt < Date.now()) {
+        await deleteDoc(s.ref);
+        deleteCookie(SESSION_COOKIE_NAME);
+        return;
+      }
+      const uSnap = await getDoc(doc(db, "notts_users", data.uid));
+      if (!uSnap.exists()) {
+        await deleteDoc(s.ref);
+        deleteCookie(SESSION_COOKIE_NAME);
+        return;
+      }
+      const u = uSnap.data();
+      currentUser = {
+        uid: uSnap.id,
+        fullName: u.fullName || "", nickname: u.nickname || u.fullName || "Kaki",
+        email: u.email || data.email || "", whatsapp: u.whatsapp || "",
+        prefCategories: Array.isArray(u.prefCategories) ? u.prefCategories : [],
+        accountType: u.accountType || "student",
+        clubStatus: u.clubStatus || (u.accountType === "club_society" ? "pending" : "none"),
+        clubName: u.clubName || "", clubRole: u.clubRole || ""
+      };
+      updateAuthBar();
+      syncContactFromUser();
+    syncClubCategoryVisibility();
+    } catch (e) {
+      console.warn("session restore failed:", e);
+    }
+  }
+
+  // Logout: clear cookie + in-memory session immediately (best-effort server cleanup).
+  async function authLogout() {
+    try {
+      const token = getCookie(SESSION_COOKIE_NAME);
+      if (token) await deleteDoc(doc(db, "auth_sessions", token));
+    } catch (e) { /* ignore */ }
+    deleteCookie(SESSION_COOKIE_NAME);
+    currentUser = null;
+    updateAuthBar();
+    showToast("You've been logged out. See you soon! 👋");
+  }
+  window.authLogout = authLogout;
+
+  // Keep the existing contact-autofill system in sync with the logged-in profile.
+  function syncContactFromUser() {
+    if (!currentUser) return;
+    try {
+      const contact = {
+        name: currentUser.nickname || currentUser.fullName,
+        whatsapp: currentUser.whatsapp,
+        email: currentUser.email
+      };
+      localStorage.setItem("nottkaki_user_contact", JSON.stringify(contact));
+      localStorage.setItem("nottkaki_player_contact", JSON.stringify({
+        whatsapp: currentUser.whatsapp, email: currentUser.email, name: contact.name
+      }));
+    } catch (e) { /* ignore */ }
+  }
+
+  // Show the auth bar immediately (guests see Login/Register; restore may flip it after)
+  updateAuthBar();
+  syncClubCategoryVisibility();
+  tryRestoreSession();
+
   // ---- Live games feed ----
   const gamesQuery = query(collection(db, "games"), orderBy("createdAt", "desc"));
   onSnapshot(gamesQuery, (snap) => {
     games = snap.docs.map(d => ({ id: d.id, ...d.data() }));
     renderGames();
+    if (typeof updateHeroLiveCount === "function") updateHeroLiveCount();
   }, (err) => {
     document.getElementById("games-list").innerHTML =
       '<p class="empty">Could not load games. Check your connection or Firestore rules.</p>';
@@ -701,14 +1715,91 @@
 
   // ---- Navigation (3 sections) ----
   function switchTab(tab) {
-    document.getElementById("section-browse").style.display = tab === "browse" ? "" : "none";
+    const browse = tab === "browse";
+    document.getElementById("section-browse").style.display = browse ? "" : "none";
     document.getElementById("section-nottstoday").style.display = tab === "nottstoday" ? "" : "none";
-    document.getElementById("nav-feed").classList.toggle("active", tab === "browse");
-    document.getElementById("nav-nottstoday").classList.toggle("active", tab === "nottstoday");
-    if (tab === "browse") renderGames();
+    // Drawer active states
+    const diE = document.getElementById("drawer-item-browse"), diN = document.getElementById("drawer-item-nottstoday");
+    if (diE) diE.classList.toggle("active", browse);
+    if (diN) diN.classList.toggle("active", tab === "nottstoday");
+    if (browse) renderGames();
     window.scrollTo({ top: 0 });
   }
   window.switchTab = switchTab;
+
+  // ---- Slide-out drawer (hidden until ☰ pressed; closes on ✕, backdrop, Escape) ----
+  function openDrawer() {
+    const d = document.getElementById("nav-drawer");
+    if (d && !d.open) d.showModal();
+  }
+  function closeDrawer() {
+    const d = document.getElementById("nav-drawer");
+    if (d && d.open) d.close();
+  }
+  window.openDrawer = openDrawer;
+  window.closeDrawer = closeDrawer;
+  document.getElementById("nav-drawer").addEventListener("click", (e) => {
+    if (e.target === e.currentTarget) closeDrawer(); // backdrop click
+  });
+
+  // Drawer navigation targets
+  function drawerGo(target) {
+    closeDrawer();
+    if (target === "browse") switchTab("browse");
+    else if (target === "nottstoday") switchTab("nottstoday");
+    else if (target === "create") openCreateFlow();
+    else if (target === "myevents") {
+      if (currentUser) openMyEvents();
+      else openAuthModal("login");
+    }
+  }
+  window.drawerGo = drawerGo;
+
+  // ============================================================
+  // DEVICE DETECTION — PC vs Mobile dedicated layout modes.
+  // Combines touch/user-agent cues (maxTouchPoints, coarse pointer, mobile UA)
+  // with viewport width (< 768px breakpoint). Exposes data-device-mode on
+  // <html> and <body>; a resize listener keeps it fresh across rotation/resize.
+  // Manual override: localStorage.setItem("nottkaki_device_mode", "mobile"|"desktop")
+  // ============================================================
+  const MOBILE_BREAKPOINT = 768;
+  function detectDeviceMode() {
+    // Manual override wins (useful for testing desktop layout on a phone)
+    try {
+      const override = localStorage.getItem("nottkaki_device_mode");
+      if (override === "mobile" || override === "desktop") return override;
+    } catch (e) { /* storage unavailable */ }
+    const width = window.innerWidth || document.documentElement.clientWidth;
+    const uaMobile = /Android|iPhone|iPad|iPod|Mobile|webOS|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+    const touchMobile = (navigator.maxTouchPoints > 0) && window.matchMedia("(pointer: coarse)").matches;
+    // Mobile when viewport is narrow, OR (mobile UA / coarse touch AND not a wide desktop window)
+    return (width < MOBILE_BREAKPOINT || (width < 1024 && (uaMobile || touchMobile))) ? "mobile" : "desktop";
+  }
+  function isMobileView() {
+    return detectDeviceMode() === "mobile";
+  }
+  function applyDeviceMode() {
+    const mode = detectDeviceMode();
+    document.documentElement.setAttribute("data-device-mode", mode);
+    document.body.setAttribute("data-device-mode", mode);
+    return mode;
+  }
+  window.detectDeviceMode = detectDeviceMode;
+  window.isMobileView = isMobileView;
+  window.addEventListener("resize", () => {
+    const mode = applyDeviceMode();
+    // Re-render the feed so card grids relayout cleanly across the breakpoint
+    if (typeof renderGames === "function") renderGames();
+  });
+  applyDeviceMode();
+
+  // ---- Header search: filters the feed live ----
+  let feedSearchQuery = "";
+  function onFeedSearch() {
+    feedSearchQuery = (document.getElementById("feed-search")?.value || "").trim().toLowerCase();
+    renderGames();
+  }
+  window.onFeedSearch = onFeedSearch;
 
   // ---- Create flow: step 1 category bubbles -> step 2 tailored form (inside the drawer) ----
   let selectedCategory = "";
@@ -1084,6 +2175,11 @@
     }
   };
   window.selectCategory = function (cat) {
+    // Programmatic block: students and guests can never open the Club creation flow
+    if (isClubCategory(cat) && !canHostClubEvent()) {
+      showToast("🔒 Only approved Club & Society accounts can host Club & Events Society events.");
+      return;
+    }
     selectedCategory = cat;
     // Single-select bubble behavior: clear highlight from ALL bubbles, then highlight the tapped one
     const bubbles = document.querySelectorAll("#create-modal .bubble");
@@ -1154,6 +2250,33 @@
   function capReached(game) {
     if (game.playersNeeded === null || game.playersNeeded === undefined) return false; // unlimited
     return approvedCount(game) >= game.playersNeeded;
+  }
+
+  // ---- Duplicate-signup detection ----
+  // True when a user (by uid, normalized WhatsApp, or case-insensitive email) already
+  // appears in joinRequests (any status incl. pending/approved/rejected-with-active-flag
+  // excluded below) or the walk-in approvedPlayers roster of this activity.
+  // Re-application after a host rejection/removal stays possible: only pending/approved
+  // joinRequests and approvedPlayers count as "already signed up".
+  function entryMatchesContact(entry, uid, wa, emailNorm) {
+    if (uid && entry.uid === uid) return true;
+    if (wa && entry.whatsapp === wa) return true;
+    if (emailNorm && (entry.email || "").toString().trim().toLowerCase() === emailNorm) return true;
+    return false;
+  }
+  function contactHasSignedUp(game, uid, wa, emailNorm) {
+    if (!game) return false;
+    const activeReq = (game.joinRequests || []).some(r =>
+      (r.status === "pending" || r.status === "approved") &&
+      entryMatchesContact(r, uid, wa, emailNorm));
+    if (activeReq) return true;
+    // Walk-in roster entries ({ name, email, whatsapp }) — no status field
+    return (game.approvedPlayers || []).some(a => entryMatchesContact(a, uid, wa, emailNorm));
+  }
+  // Current signed-in user (or null when guest)
+  function hasUserSignedUp(game) {
+    if (!currentUser) return false;
+    return contactHasSignedUp(game, currentUser.uid, currentUser.whatsapp || "", (currentUser.email || "").trim().toLowerCase());
   }
 
   function playersNeededLabel(game) {
@@ -1381,7 +2504,7 @@
   }
   // Sync all country-code custom inputs' visibility from their selectors' current values
   function syncAllCcCustom() {
-    ["h-cc", "h-pic-cc", "j-cc"].forEach(id => {
+    ["h-cc", "h-pic-cc", "j-cc", "auth-cc"].forEach(id => {
       const sel = document.getElementById(id);
       if (sel && typeof sel.__syncCcCustom === "function") sel.__syncCcCustom();
     });
@@ -1639,12 +2762,13 @@
   const sendDetailsUpdatedEmails = (game, changes) => {
     const changeList = changes.map(c => `• ${c}`).join("\n");
     const roster = (game.joinRequests || []).filter(r => r.status === "approved" && r.email);
+    if (roster.length === 0) return Promise.resolve(); // no confirmed participants to notify
     return Promise.all(roster.map(p =>
       sendPlayerNotification(
         game, p.email, p.nickname,
         `NottKaki: Important Update for ${activityDisplay(game)}`,
         `The host (${(game.picName || game.hostName) || ""}) has updated important details for this activity. Here is what changed:\n${changeList}\n\nPlease review the updated Activity Summary below carefully.`,
-        `Please check the updated summary above. If you can no longer make it, contact the host/PIC via WhatsApp (+${(game.picWhatsapp || game.hostWhatsapp) || ""}) or reply to this email as soon as possible so your spot can be offered to another participant.`
+        `Please review the updated summary above. If you are a confirmed participant and can no longer make it, please contact the host/PIC via WhatsApp (+${(game.picWhatsapp || game.hostWhatsapp) || ""}) or reply to this email as soon as possible so your spot can be offered to another participant.`
       )
     ));
   };
@@ -1681,6 +2805,12 @@
 
   async function createGame() {
     if (creatingGame) return;
+    // Programmatic submission block: club hosting requires an approved Club & Society account
+    if (isClubCategory(selectedCategory) && !canHostClubEvent()) {
+      showToast("🔒 Only approved Club & Society accounts can host Club & Events Society events.");
+      closeModal("create-modal");
+      return;
+    }
     const err = document.getElementById("host-error");
     if (err) err.style.display = "none";
     // Normalize the active category: prefer the tapped bubble; the h-sport mirror is
@@ -1826,6 +2956,8 @@
         joinRequests: []
       };
       await addDoc(collection(db, "games"), {
+        // Per-event admin approval: only Club & Events Society events need approval
+        approvalStatus: (isClubCategory(category) && canHostClubEvent()) ? "pending" : "approved",
         category, title, sport: category, sportType, eventName, eligibility, posterLink,
         pickup, dest, extraStop, luggage,
         movieName, studyTopic, meetingPoint,
@@ -1969,12 +3101,39 @@
   }
   initChipFilters();
 
+  // Hero chip: count of currently LIVE activities (also refreshed each snapshot)
+  function updateHeroLiveCount() {
+    const el = document.getElementById("hero-live-count");
+    if (!el) return;
+    const live = games.filter(g => !gameEnded(g) && isActivityLive(g)).length;
+    el.textContent = `${live} live now`;
+  }
+  window.updateHeroLiveCount = updateHeroLiveCount;
+
+  // Recommended chip needs login context — clicking it while signed out prompts auth
+  document.getElementById("chip-recommended")?.addEventListener("click", (e) => {
+    if (!currentUser || !(currentUser.prefCategories || []).length) {
+      e.stopPropagation();
+      showToast(currentUser ? "Save some Preferred Categories in your profile first! ✏️" : "Login & pick Preferred Categories to get recommendations! ✨");
+      if (!currentUser) openAuthModal("register");
+    }
+  }, true);
+
+  // Date chip: today in MY time
+  (function setHeroDate() {
+    const el = document.getElementById("hero-date-chip");
+    if (!el) return;
+    const my = new Date(new Date().getTime() + (new Date().getTimezoneOffset() * 60 + 8 * 3600) * 1000);
+    el.textContent = my.toLocaleDateString("en-MY", { weekday: "short", day: "numeric", month: "short", year: "numeric" }).toUpperCase() + " · UNM";
+  })();
+
   // Periodic feed refresh: LIVE badges appear and clear automatically as activity
   // times pass, without needing a Firestore snapshot or manual filter tap.
   setInterval(() => {
     if (document.getElementById("section-browse") && document.getElementById("section-browse").style.display !== "none") {
       renderGames();
     }
+    if (typeof updateHeroLiveCount === "function") updateHeroLiveCount();
   }, 60 * 1000);
 
   // Time-range matching in Malaysia time (UTC+8): does the game fall within the window?
@@ -2017,6 +3176,9 @@
     const showPast = document.getElementById("f-show-past").checked;
     const list = document.getElementById("games-list");
     const fSkill = "";
+    // Recommended-for-you: match against the signed-in user's saved preferred categories
+    const recoActive = chipCategory === "__recommended__";
+    const recoCats = (currentUser && Array.isArray(currentUser.prefCategories)) ? currentUser.prefCategories : [];
 
     // Legacy sports records ("Badminton", "Futsal", …) belong to the "Sports" category
     const LEGACY_SPORTS = ["Badminton", "Futsal", "Basketball", "Tennis", "Pickleball"];
@@ -2032,11 +3194,21 @@
       return s;
     };
     const matchesFilters = (g) =>
-      (!chipCategory || recordCategory(g) === chipCategory || (chipCategory === "Others" && recordCategory(g).startsWith("Movie"))) &&
+      (recoActive
+        ? recoCats.some(cat => recordCategory(g) === cat || (cat === "Movie / Hang-Out" && recordCategory(g).startsWith("Movie")))
+        : (!chipCategory || recordCategory(g) === chipCategory || (chipCategory === "Others" && recordCategory(g).startsWith("Movie")))) &&
       (!fSkill || recordSkill(g) === fSkill) &&
-      withinTimeRange(g, chipTime);
-    const active = games.filter(g => matchesFilters(g) && !gameEnded(g));
-    const past = games.filter(g => matchesFilters(g) && gameEnded(g));
+      withinTimeRange(g, chipTime) &&
+      (!feedSearchQuery ||
+        JSON.stringify([g.title, g.eventName, g.movieName, g.studyTopic, g.clubName, g.venue, g.hostName, g.picName,
+          recordCategory(g), g.sportType, g.pickup, g.destination, g.description])
+          .toLowerCase().includes(feedSearchQuery));
+    // Public feed shows only admin-approved events (legacy events without
+    // approvalStatus are treated as approved). Pending/rejected club events are
+    // hidden here and visible to their creator in My Events with a pending badge.
+    const isPubliclyVisible = (g) => !g.approvalStatus || g.approvalStatus === "approved";
+    const active = games.filter(g => matchesFilters(g) && !gameEnded(g) && isPubliclyVisible(g));
+    const past = games.filter(g => matchesFilters(g) && gameEnded(g) && isPubliclyVisible(g));
 
     if (active.length === 0 && (!showPast || past.length === 0)) {
       list.innerHTML = '<p class="empty">No upcoming activities right now. Host one above!</p>';
@@ -2093,9 +3265,14 @@
       const pricingModeLabel = isRide || recordCategory(g) === "Sports"
         ? (g.pricingMode === "split" ? "Split cost" : "Fixed")
         : "";
+      // Duplicate-signup: signed-in users who already joined/requested see a disabled
+      // status button instead of any active join entry point (even if spots remain).
+      const alreadySignedUp = hasUserSignedUp(g);
       const joinHtml = ended
         ? `<button class="btn small" disabled>Activity Ended</button>`
-        : walkIn
+        : alreadySignedUp
+          ? `<button class="btn small signedup-badge" disabled title="You have already signed up for this activity">✅ You have already signed up</button>`
+          : walkIn
           ? `<button class="btn small walkin-badge" onclick="openJoinModal('${g.id}', \`${escapeHtml(heading)} @ ${escapeHtml(g.venue || "")}\`)">Walk-in Open</button>`
           : full
             ? `<button class="btn small" disabled title="Activity is full — no more spots available">Activity Full</button>`
@@ -2167,11 +3344,142 @@
       showToast("This game is full — all spots are taken. Check back later or browse other games!");
       return;
     }
+    // Duplicate guard: signed-in user already on the roster/request list
+    if (game && hasUserSignedUp(game)) {
+      showToast("✅ You have already signed up for this activity!");
+      renderGames(); // ensure the card reflects the signed-up state
+      return;
+    }
     currentJoinGameId = id;
+    // One-click signup for logged-in users: skip the manual form entirely and show
+    // a confirmation preview of their saved profile. Guests get the standard form
+    // with a nudge to Login / Register.
+    if (currentUser && currentUser.whatsapp) {
+      openJoinConfirm(id, label);
+      return;
+    }
     document.getElementById("join-game-label").textContent = label;
     document.getElementById("join-error").style.display = "none";
     document.getElementById("join-modal").classList.add("open");
+    if (!currentUser) {
+      const promptEl = document.getElementById("join-login-prompt");
+      if (promptEl) promptEl.style.display = "";
+    }
   };
+
+  // ---- One-click join: confirmation preview of the saved profile ----
+  let joinConfirmMode = "pending"; // "pending" (Request to Join) | "walkin" (instant roster)
+  let joinConfirmLabel = "";
+  function openJoinConfirm(id, label) {
+    const game = games.find(g => g.id === id);
+    if (!game) return;
+    const isClubWalkIn = (game.category || game.sport || "") === "Club / Society Event" && game.walkIn === true;
+    joinConfirmMode = isClubWalkIn ? "walkin" : "pending";
+    joinConfirmLabel = label || "";
+    document.getElementById("join-confirm-label").textContent = label;
+    const u = currentUser;
+    const name = u.nickname || u.fullName;
+    document.getElementById("join-confirm-details").innerHTML = `
+      <div class="join-preview-row"><span class="k">Name</span><span class="v">${escapeHtml(name)}</span></div>
+      <div class="join-preview-row"><span class="k">Email</span><span class="v">${escapeHtml(u.email)}</span></div>
+      <div class="join-preview-row"><span class="k">WhatsApp</span><span class="v">+${escapeHtml(u.whatsapp)}</span></div>
+      <div class="join-preview-row"><span class="k">Vibe level</span><span class="v">Open to All</span></div>`;
+    document.getElementById("join-confirm-mode-note").textContent = isClubWalkIn
+      ? "This is a walk-in club event — confirming adds you directly to the roster."
+      : "Confirming sends a join request to the host for approval.";
+    document.getElementById("join-confirm-error").textContent = "";
+    closeModal("join-modal");
+    document.getElementById("join-confirm-modal").classList.add("open");
+  }
+
+  // Guest helper: jump from the join form to the auth modal
+  window.openAuthFromJoin = function () {
+    closeModal("join-modal");
+    openAuthModal("register");
+  };
+
+  // Edit profile from the one-click preview: swaps in the registered WhatsApp/email
+  // so the standard join form lets them adjust just this signup (without touching the account).
+  window.editProfileFromJoin = function () {
+    const u = currentUser;
+    if (!u) return;
+    closeModal("join-confirm-modal");
+    const set = (id, v) => { const el = document.getElementById(id); if (el && v !== undefined && v !== null) el.value = v; };
+    set("j-nick", u.nickname || u.fullName);
+    set("j-email", u.email);
+    set("j-whatsapp", u.whatsapp);
+    document.getElementById("join-error").style.display = "none";
+    document.getElementById("join-modal").classList.add("open");
+    showToast("Adjust your details below, then press Send Request.");
+  };
+
+  // Called by "Confirm & Sign Up" on the one-click preview — runs the exact same
+  // guards + Firestore writes + EmailJS notifications as the standard join flow.
+  async function confirmJoinSubmit() {
+    const errEl = document.getElementById("join-confirm-error");
+    if (errEl) errEl.textContent = "";
+    const game = games.find(g => g.id === currentJoinGameId);
+    if (!game) { if (errEl) errEl.textContent = "Game not found. Please refresh."; return; }
+    const u = currentUser;
+    const nick = u.nickname || u.fullName;
+    const emailNorm = (u.email || "").toLowerCase();
+    const whatsapp = u.whatsapp;
+    const skill = "Open to All";
+
+    // Same duplicate/host guards as the manual flow
+    const hostNum = normalizeWhatsapp(game.hostWhatsapp, "60") || game.hostWhatsapp || "";
+    if (whatsapp === hostNum || emailNorm === (game.hostEmail || "").toLowerCase()) {
+      if (errEl) errEl.textContent = "You are the host of this game — you cannot join your own session.";
+      return;
+    }
+    // Duplicate guard (hard pre-write): profile (uid/WhatsApp/email) match
+    if (contactHasSignedUp(game, u.uid, whatsapp, emailNorm)) {
+      if (errEl) errEl.textContent = "You have already signed up for this activity!";
+      renderGames();
+      return;
+    }
+
+    const requests = game.joinRequests || [];
+    const isClubWalkIn = joinConfirmMode === "walkin";
+    const btn = document.getElementById("join-confirm-btn");
+    btn.disabled = true;
+    try {
+      if (isClubWalkIn) {
+        const cap = game.playersNeeded;
+        if (cap !== null && cap !== undefined && approvedCount(game) >= cap) {
+          if (errEl) errEl.textContent = "This event is full — all spots are taken.";
+          return;
+        }
+        const participant = { nickname: nick, skillLevel: skill, whatsapp, email: emailNorm, status: "approved" };
+        await updateDoc(doc(db, "games", currentJoinGameId), {
+          joinRequests: [...requests, participant],
+          approvedPlayers: [
+            ...(game.approvedPlayers || []),
+            { name: nick, email: emailNorm, whatsapp }
+          ]
+        });
+        await sendApprovedEmail(game, participant);
+        await sendJoinRequestEmail(game, participant);
+        closeModal("join-confirm-modal");
+        showToast("🎉 You're on the confirmed roster! Check My Events anytime.");
+        renderGames(); // flip the card to "You have already signed up" immediately
+      } else {
+        const player = { nickname: nick, skillLevel: skill, whatsapp, email: emailNorm, status: "pending" };
+        await updateDoc(doc(db, "games", currentJoinGameId), {
+          joinRequests: [...requests, player]
+        });
+        await sendJoinRequestEmail(game, player); // notifies host
+        closeModal("join-confirm-modal");
+        showToast("Request sent! The host will review it soon. 🤝");
+        renderGames(); // flip the card to "You have already signed up" immediately
+      }
+    } catch (e) {
+      if (errEl) errEl.textContent = "Could not sign you up: " + e.message;
+    } finally {
+      btn.disabled = false;
+    }
+  }
+  window.confirmJoinSubmit = confirmJoinSubmit;
 
   async function submitJoinRequest() {
     const err = document.getElementById("join-error");
@@ -2200,17 +3508,14 @@
       return fail("You are the host of this game — you cannot join your own session.");
     }
 
-    // Block duplicates: active (pending/approved) entry with same number OR email.
-    // Re-applying is allowed only after a rejection, removal, or withdrawal.
-    const active = (game.joinRequests || []).some(r =>
-      (r.status === "pending" || r.status === "approved") &&
-      (r.whatsapp === whatsapp || (r.email || "").toLowerCase() === emailNorm)
-    );
-    const inApproved = (game.approvedPlayers || []).some(a =>
-      a.whatsapp === whatsapp || (a.email || "").toLowerCase() === emailNorm
-    );
-    if (active || inApproved) {
-      return fail("You have already submitted a request for this game! Use 'Check Status / Withdraw' to view your spot.");
+    // Block duplicates (hard pre-write guard): checks BOTH the logged-in profile
+    // (uid/WhatsApp/email) AND the manually entered number/email — catches guests
+    // and users whose entered contact was already used to sign up.
+    const profileWa = currentUser ? (currentUser.whatsapp || "") : "";
+    const profileEmail = currentUser ? (currentUser.email || "").trim().toLowerCase() : "";
+    if (contactHasSignedUp(game, currentUser?.uid, profileWa, profileEmail) ||
+        contactHasSignedUp(game, null, whatsapp, emailNorm)) {
+      return fail("You have already signed up for this activity!");
     }
 
     const requests = game.joinRequests || [];
@@ -2244,6 +3549,7 @@
         } catch (e) { /* storage unavailable — ignore */ }
         closeModal("join-modal");
         showToast("🎉 You have been added directly to the confirmed roster!");
+        renderGames(); // flip the card to "You have already signed up" immediately
       } catch (e) {
         fail("Could not confirm your spot: " + e.message);
       }
@@ -2270,11 +3576,99 @@
       const jccCustom = document.getElementById("j-cc-custom");
       if (jccCustom) jccCustom.style.display = "none";
       showToast("Request sent! The host will review it soon. 🤝");
+      renderGames(); // flip the card to "You have already signed up" immediately
     } catch (e) {
       fail("Could not send request: " + e.message);
     }
   }
   window.submitJoinRequest = submitJoinRequest;
+
+  // ============================================================
+  // MY EVENTS — everything the signed-in user hosts, joined (approved/walk-in),
+  // or has pending, across upcoming and past activities. Matches by uid-backed
+  // email and normalized WhatsApp number.
+  // ============================================================
+  function meGameDateTs(game) {
+    if (!game || !game.date) return 0;
+    const ts = new Date(`${game.date}T${game.startTime || "00:00"}:00+08:00`);
+    return isNaN(ts) ? 0 : ts.getTime();
+  }
+
+  function meStatusFor(game) {
+    const emailNorm = (currentUser.email || "").toLowerCase();
+    const wa = currentUser.whatsapp || "";
+    const isHost = (game.hostEmail || "").toLowerCase() === emailNorm ||
+      (game.picEmail || "").toLowerCase() === emailNorm ||
+      (wa && normalizeWhatsapp(game.hostWhatsapp, "60") === wa) ||
+      (wa && game.picWhatsapp === wa);
+    if (isHost) return "hosting";
+    const req = (game.joinRequests || []).find(r =>
+      r.whatsapp === wa || (r.email || "").toLowerCase() === emailNorm);
+    if (req && req.status === "approved") return "confirmed";
+    if (req && req.status === "pending") return "pending";
+    if ((game.approvedPlayers || []).some(a => a.whatsapp === wa || (a.email || "").toLowerCase() === emailNorm)) return "confirmed";
+    return null;
+  }
+
+  const ME_STATUS_META = {
+    hosting:   { label: " Hosting",          cls: "me-status-hosting" },
+    confirmed: { label: "Confirmed / Joined", cls: "me-status-confirmed" },
+    pending:   { label: "Pending",            cls: "me-status-pending" },
+    completed: { label: "Completed",          cls: "me-status-completed" }
+  };
+
+  function openMyEvents() {
+    if (!currentUser) { openAuthModal("login"); return; }
+    renderMyEvents();
+    document.getElementById("myevents-modal").classList.add("open");
+  }
+  window.openMyEvents = openMyEvents;
+
+  function renderMyEvents() {
+    const listEl = document.getElementById("myevents-list");
+    if (!listEl) return;
+    const rows = [];
+    for (const g of games) {
+      const st = meStatusFor(g);
+      if (!st) continue;
+      const ended = gameEnded(g);
+      // Hosting/confirmed events that already ended additionally get a "Completed" tag
+      const completedTag = ended && st !== "pending";
+      rows.push({ g, st, ended, completedTag });
+    }
+    // Upcoming first (soonest date first), then past (most recent first)
+    const upcoming = rows.filter(r => !r.ended).sort((a, b) => meGameDateTs(a.g) - meGameDateTs(b.g));
+    const past = rows.filter(r => r.ended).sort((a, b) => meGameDateTs(b.g) - meGameDateTs(a.g));
+
+    if (rows.length === 0) {
+      listEl.innerHTML = `<div class="helper" style="margin-top:12px;">No events yet — join an activity or host your own, and it'll show up here! 🎉</div>`;
+      return;
+    }
+    const cardHtml = (r) => {
+      const g = r.g;
+      const meta = ME_STATUS_META[r.st] || ME_STATUS_META.confirmed;
+      const dateStr = g.date || "";
+      const timeStr = g.startTime ? `${g.startTime}${g.endTime ? "–" + g.endTime : ""}` : "";
+      return `
+        <div class="me-card">
+          <div class="me-top">
+            <span class="me-title">${escapeHtml(activityDisplay(g) || "Activity")}</span>
+            <span class="status-tag ${meta.cls}">${meta.label}</span>
+            ${r.completedTag ? '<span class="status-tag me-status-completed">Completed</span>' : ""}
+            ${r.g.approvalStatus === "pending" ? '<span class="status-tag pending-badge">Pending Admin Approval</span>' : ""}
+            ${r.g.approvalStatus === "rejected" ? '<span class="status-tag status-pending">Not Approved (Rejected)</span>' : ""}
+          </div>
+          <div class="me-meta">
+            ${escapeHtml(g.category || g.sport || "")}<br>
+            📅 ${escapeHtml(dateStr)} ${timeStr ? "· ⏰ " + escapeHtml(timeStr) : ""}<br>
+            📍 ${escapeHtml(g.venue || "—")} · 👤 Host: ${escapeHtml(g.hostName || g.picName || "—")}
+          </div>
+        </div>`;
+    };
+    listEl.innerHTML =
+      (upcoming.length ? `<div class="glass-label" style="margin-top:14px;">Upcoming</div>${upcoming.map(cardHtml).join("")}` : "") +
+      (past.length ? `<div class="glass-label" style="margin-top:14px;">Past</div>${past.map(cardHtml).join("")}` : "");
+  }
 
   // ---- Check Status / Withdraw flow ----
   function getPlayerContact() {
@@ -2504,10 +3898,10 @@
       `<button class="btn danger" onclick="deleteGame()">Delete Game</button>` +
       requestRows;
     // Re-bind listeners for the freshly rendered edit form (pricing preview etc.)
-    bindPricingPreview("e");
+    if (typeof bindPricingPreview === "function") bindPricingPreview("e");
     // Show the split estimate immediately if this activity is in Split Total Cost mode
     const epm = document.getElementById("e-pricing-mode");
-    if (epm) togglePricingMode("e");
+    if (epm) window.togglePricingMode("e");
   }
 
   // Pre-filled wa.me reminder link for one approved player
@@ -2532,29 +3926,19 @@
     const cat = game.category || game.sport || "";
     return (LEGACY_SPORT_NAMES.includes(cat) && !game.category) ? "Sports" : cat;
   }
-
+  // Editable edit form restored (activity details editable after posting via PIN)
   function buildEditForm(game) {
-    const cat = editCategoryOf(game);
     const d = game.date || "";
     const st = game.startTime || "";
     const et = game.endTime || "";
     const price = game.pricePerPerson !== undefined && game.pricePerPerson !== null ? game.pricePerPerson : "";
     const unlimited = game.playersNeeded === null || game.playersNeeded === undefined;
-    const isRide = cat === "Split a Ride";
-    const isClub = cat === "Club / Society Event";
-    const heading = activityDisplay(game);
-    // Shared blocks
-    const dateTimeBlock = isRide
-      ? `
-      <label for="e-date">Date</label>
-      <input id="e-date" type="date" value="${escapeHtml(d)}" min="${todayMalaysia()}" />
-      <label for="e-start">Departure Time</label>
-      <input id="e-start" type="time" value="${escapeHtml(st)}" />
-      <label for="h-depart-flex-e">Departure Flexibility</label>
-      <select id="e-depart-flex">
-        ${["Leaving Sharp","±15 mins flexible","Flexible"].map(v => `<option ${game.departFlex === v ? "selected" : ""}>${v}</option>`).join("")}
-      </select>`
-      : `
+    return `
+    <div style="border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:14px;">
+      <h3 style="font-size:1rem;margin-bottom:4px;">✏️ Edit Game Details</h3>
+      <p class="sub">Updates apply immediately across the app.</p>
+      <label for="e-venue">Venue / Location</label>
+      <input id="e-venue" type="text" value="${escapeHtml(game.venue || "")}" />
       <label for="e-date">Date</label>
       <input id="e-date" type="date" value="${escapeHtml(d)}" min="${todayMalaysia()}" />
       <div style="display:flex;gap:8px;">
@@ -2566,34 +3950,26 @@
           <label for="e-end">End Time</label>
           <input id="e-end" type="time" value="${escapeHtml(et)}" />
         </div>
-      </div>`;
-    const pricingBlock = `
+      </div>
       <label for="e-pricing-mode">Pricing Mode</label>
       <select id="e-pricing-mode" onchange="togglePricingMode('e')">
         <option value="fixed" ${(game.pricingMode || "fixed") === "fixed" ? "selected" : ""}>Fixed Price / Person</option>
-        <option value="split" ${game.pricingMode === "split" ? "selected" : ""}>Split Total Cost</option>
+        <option value="split" ${game.pricingMode === "split" ? "selected" : ""}>Split Total Court Cost</option>
       </select>
       <div id="e-price-fixed-wrap" style="display:${(game.pricingMode || "fixed") === "fixed" ? "" : "none"};">
-        <label for="e-price">Price / Person (RM) <span style="font-weight:400;color:var(--muted);">(blank or 0 = free)</span></label>
+        <label for="e-price">Price per Person (RM) <span style="font-weight:400;color:var(--muted);">(blank or 0 = free)</span></label>
         <input id="e-price" type="number" min="0" step="0.5" value="${escapeHtml(String(price))}" />
       </div>
       <div id="e-price-split-wrap" style="display:${game.pricingMode === "split" ? "" : "none"};">
-        <label for="e-total">Total Cost (RM)</label>
+        <label for="e-total">Total Court / Booking Cost (RM)</label>
         <input id="e-total" type="number" min="0" step="0.01" value="${escapeHtml(String(game.totalCost ?? ""))}" />
         <label style="display:flex;align-items:center;gap:8px;font-weight:600;font-size:0.85rem;margin-top:8px;">
           <input type="checkbox" id="e-include-host" ${game.includeHost !== false ? "checked" : ""} style="width:auto;" />
           Include Host in split
         </label>
         <div class="price-hint" id="e-split-preview"></div>
-      </div>`;
-    const notesPinBlock = `
-      <label for="h-description-edit">Description / Notes</label>
-      <textarea id="h-description-edit" rows="3" placeholder="e.g. Bring own racket, meet at the lobby first">${escapeHtml(game.description || "")}</textarea>
-      <div class="helper">The 6-digit Host PIN stays the same — it cannot be changed here.</div>`;
-    const capBlock = isRide ? `
-      <label for="e-needed">Number of Person Needed</label>
-      <input id="e-needed" type="number" min="1" step="1" value="${escapeHtml(String(game.playersNeeded ?? ""))}" />` : `
-      <label for="e-needed-mode">Number of ${isClub ? "Participants" : "Required Players"}</label>
+      </div>
+      <label for="e-needed-mode">Number of Required Players</label>
       <select id="e-needed-mode" onchange="toggleEditPlayers()">
         <option value="unlimited" ${unlimited ? "selected" : ""}>Unlimited</option>
         <option value="custom" ${unlimited ? "" : "selected"}>Custom Number…</option>
@@ -2602,206 +3978,75 @@
         <label for="e-needed" style="margin-top:8px;">Custom Number (min 1)</label>
         <input id="e-needed" type="number" min="1" step="1" value="${unlimited ? "" : escapeHtml(String(game.playersNeeded))}" />
         <div class="helper" id="e-cap-note" style="margin-top:6px;">Currently ${approvedCount(game)} approved player(s). You cannot set the limit below this number.</div>
-      </div>`;
-
-    // Category-specific Block B
-    let catB = "";
-    if (cat === "Sports") {
-      const sportType = game.sportType || game.sport || "";
-      const isCustom = !["Badminton","Futsal","Basketball","Tennis","Pickleball","Volleyball"].includes(sportType);
-      catB = `
-        <label for="e-sport-type">Sport Type</label>
-        <select id="e-sport-type" onchange="toggleEditSportType()">
-          ${["Badminton","Futsal","Basketball","Tennis","Pickleball","Volleyball"].map(v => `<option ${sportType === v ? "selected" : ""}>${v}</option>`).join("")}
-          <option ${isCustom ? "selected" : ""}>Others</option>
-        </select>
-        <div id="e-sport-type-custom-wrap" style="display:${isCustom ? "" : "none"};">
-          <label for="e-sport-type-custom">Custom Sport</label>
-          <input id="e-sport-type-custom" type="text" value="${escapeHtml(isCustom ? sportType : "")}" placeholder="e.g. Table Tennis" />
-        </div>
-        <label for="e-venue">Venue</label>
-        <input id="e-venue" type="text" value="${escapeHtml(game.venue || "")}" />
-        <label for="e-skill">Skill Level</label>
-        <select id="e-skill">
-          ${["Beginner","Intermediate","Pro","All Levels"].map(v => `<option ${(game.skillLevel || "") === v ? "selected" : ""}>${v}</option>`).join("")}
-        </select>`;
-    } else if (cat === "Club / Society Event") {
-      catB = `
-        <label for="e-club-name">Club / Society Name</label>
-        <input id="e-club-name" type="text" value="${escapeHtml(game.clubName || "")}" />
-        <label for="e-club-email">Club / Society Email</label>
-        <input id="e-club-email" type="email" value="${escapeHtml(game.clubEmail || game.hostEmail || "")}" />
-        <label for="e-pic-name">PIC Name</label>
-        <input id="e-pic-name" type="text" value="${escapeHtml(game.picName || game.hostName || "")}" />
-        <label for="e-pic-email">PIC Email</label>
-        <input id="e-pic-email" type="email" value="${escapeHtml(game.picEmail || game.hostEmail || "")}" />
-        <label for="e-pic-whatsapp">PIC WhatsApp Number</label>
-        <input id="e-pic-whatsapp" type="tel" value="${escapeHtml(game.picWhatsapp || game.hostWhatsapp || "")}" />
-        <label for="e-event-name">Event Name</label>
-        <input id="e-event-name" type="text" value="${escapeHtml(game.eventName || game.title || "")}" />
-        <label for="e-venue">Venue</label>
-        <input id="e-venue" type="text" value="${escapeHtml(game.venue || "")}" />
-        <label for="e-eligibility">Audience Eligibility</label>
-        <select id="e-eligibility">
-          ${["Open to All UNM Students","Club Members Only","By Invitation"].map(v => `<option ${(game.eligibility || "") === v ? "selected" : ""}>${v}</option>`).join("")}
-        </select>
-        <label for="e-poster-link">Event Poster / Info Link <span style="font-weight:400;color:var(--muted);">(optional)</span></label>
-        <input id="e-poster-link" type="url" value="${escapeHtml(game.posterLink || "")}" />
-        <label for="e-reg-mode">Registration Mode</label>
-        <select id="e-reg-mode" onchange="window.__regModeChanged?.()">
-          <option value="approval" ${(game.regMode || "approval") === "approval" ? "selected" : ""}>Requires Host Approval</option>
-          <option value="walkin" ${game.regMode === "walkin" ? "selected" : ""}>Open Walk-in — No Approval Needed</option>
-        </select>`;
-    } else if (cat === "Split a Ride") {
-      catB = `
-        <label for="e-pickup">Meeting / Pickup Point</label>
-        <input id="e-pickup" type="text" value="${escapeHtml(game.pickup || game.venue || "")}" />
-        <label for="e-dest">Destination</label>
-        <input id="e-dest" type="text" value="${escapeHtml(game.dest || "")}" />
-        <label for="e-extra-stop">Allow Extra Stop Point?</label>
-        <select id="e-extra-stop">
-          <option ${game.extraStop === "No" ? "selected" : ""}>No</option>
-          <option ${game.extraStop === "Yes" ? "selected" : ""}>Yes</option>
-        </select>
-        <label for="e-luggage">Luggage Space</label>
-        <select id="e-luggage">
-          ${["Yes — Big Boot","Hand-carry Only","No"].map(v => `<option ${(game.luggage || "") === v ? "selected" : ""}>${v}</option>`).join("")}
-        </select>`;
-    } else if (cat === "Movie / Hang-Out") {
-      catB = `
-        <label for="e-movie-name">Movie / Hang-Out Name</label>
-        <input id="e-movie-name" type="text" value="${escapeHtml(game.movieName || game.title || "")}" />
-        <label for="e-venue">Venue / Mall</label>
-        <input id="e-venue" type="text" value="${escapeHtml(game.venue || "")}" />
-        <label for="e-pref">Preference</label>
-        <select id="e-pref">
-          ${["Open to All","Male Only","Female Only"].map(v => `<option ${(game.pref || "") === v ? "selected" : ""}>${v}</option>`).join("")}
-        </select>`;
-    } else if (cat === "Study / Group Session") {
-      catB = `
-        <label for="e-study-topic">Course / Study Topic</label>
-        <input id="e-study-topic" type="text" value="${escapeHtml(game.studyTopic || "")}" />
-        <label for="e-meeting-point">Meeting Point</label>
-        <input id="e-meeting-point" type="text" value="${escapeHtml(game.meetingPoint || "")}" />
-        <label for="e-study-vibe">Preference</label>
-        <select id="e-study-vibe">
-          ${["Open to All","Quiet / Silent Focus","Group Discussion","Male Only","Female Only"].map(v => `<option ${(game.studyVibe || "") === v ? "selected" : ""}>${v}</option>`).join("")}
-        </select>`;
-    }
-
-    return `
-    <div style="border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:14px;">
-      <h3 style="font-size:1rem;margin-bottom:4px;">✏️ Edit Activity Details</h3>
-      <p class="sub">${escapeHtml(heading)}</p>
-      ${catB}
-      ${dateTimeBlock}
-      ${capBlock}
-      ${pricingBlock}
-      ${notesPinBlock}
+      </div>
       <button class="btn" onclick="saveGameEdits()">💾 Save Changes</button>
       <p class="error-msg" id="edit-error"></p>
     </div>
     <div style="border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:14px;">
-      <label for="e-group-link" style="margin-top:0;">WhatsApp Group Invite Link <span style="font-weight:400;color:var(--muted);">(optional — included in approval emails)</span></label>
+      <label style="display:flex;align-items:center;gap:8px;font-weight:600;font-size:0.85rem;margin:0;">
+        <input type="checkbox" id="e-notify-broadcast" checked style="width:auto;" />
+        Notify existing approved players when someone new joins
+      </label>
+      <label for="e-group-link" style="margin-top:10px;">WhatsApp Group Invite Link <span style="font-weight:400;color:var(--muted);">(optional — included in approval emails)</span></label>
       <input id="e-group-link" type="url" placeholder="e.g. https://chat.whatsapp.com/AbCdEf" value="${escapeHtml(game.whatsappGroupLink || "")}" />
     </div>`;
   }
 
-  window.toggleEditSportType = function () {
-    const sel = document.getElementById("e-sport-type");
-    const wrap = document.getElementById("e-sport-type-custom-wrap");
-    if (sel && wrap) {
-      const other = sel.value === "Others";
-      wrap.style.display = other ? "" : "none";
-      if (other) document.getElementById("e-sport-type-custom").focus();
+  // Live Bill Breakdown in the edit form's split mode
+  window.updateEditSplitPreview = function () {
+    const preview = document.getElementById("e-split-preview");
+    if (!preview) return;
+    if (document.getElementById("e-pricing-mode").value !== "split") { preview.textContent = ""; return; }
+    const total = parseFloat(document.getElementById("e-total").value) || 0;
+    const unlimited = document.getElementById("e-needed-mode").value !== "custom";
+    const includeHost = document.getElementById("e-include-host").checked;
+    const approved = (games.find(g => g.id === currentManageGameId) || { joinRequests: [] });
+    const count = approvedCount(approved);
+    if (total <= 0) { preview.textContent = "💡 Enter the total court cost to see the bill breakdown."; return; }
+    if (unlimited) {
+      const sharing = Math.max(1, count + (includeHost ? 1 : 0));
+      preview.textContent = `💡 Bill Breakdown: Total RM ${total.toFixed(2)} ÷ ${sharing} player(s) = RM ${(total / sharing).toFixed(2)} each (grows as more players join)`;
+    } else {
+      const sharing = Math.max(1, parseInt(document.getElementById("e-needed").value, 10) + (includeHost ? 1 : 0));
+      preview.textContent = `💡 Bill Breakdown: Total RM ${total.toFixed(2)} ÷ ${sharing} players = RM ${(total / sharing).toFixed(2)} each`;
     }
   };
-
-  window.toggleEditPlayers = function () {
-    const mode = document.getElementById("e-needed-mode").value;
-    document.getElementById("e-needed-custom-wrap").style.display = mode === "custom" ? "" : "none";
-  };
+  ["e-total", "e-include-host", "e-needed", "e-needed-mode"].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.addEventListener("input", () => window.updateEditSplitPreview());
+      el.addEventListener("change", () => window.updateEditSplitPreview());
+    }
+  });
 
   window.saveGameEdits = async function () {
     const err = document.getElementById("edit-error");
-    if (err) err.style.display = "none";
+    err.style.display = "none";
     const game = games.find(g => g.id === currentManageGameId);
     if (!game || !pinVerified) return;
-    const fail = (msg) => { if (err) { err.textContent = msg; err.style.display = "block"; } };
+    const fail = (msg) => { err.textContent = msg; err.style.display = "block"; };
 
-    // Category-aware field reads: only read fields that exist for this category
-    const category = editCategoryOf(game);
-    const isRide = category === "Split a Ride";
-    const isClub = category === "Club / Society Event";
-    const isSports = category === "Sports";
-    const isMovie = category === "Movie / Hang-Out";
-    const isStudy = category === "Study / Group Session";
-
-    const venueEl = document.getElementById("e-venue");
-    const venue = venueEl ? venueEl.value.trim() : "";
-    const date = getFieldValue("e-date");
-    const start = getFieldValue("e-start");
-    const end = isRide ? "" : getFieldValue("e-end", "");
-    const pricingMode = getFieldValue("e-pricing-mode", "fixed");
-    const priceRaw = getFieldText("e-price");
-    const totalRaw = getFieldText("e-total");
-    const includeHost = getFieldChecked("e-include-host", true);
+    const venue = document.getElementById("e-venue").value.trim();
+    const date = document.getElementById("e-date").value;
+    const start = document.getElementById("e-start").value;
+    const end = document.getElementById("e-end").value;
+    const pricingMode = document.getElementById("e-pricing-mode").value;
+    const priceRaw = document.getElementById("e-price").value.trim();
+    const totalRaw = document.getElementById("e-total").value.trim();
+    const includeHost = document.getElementById("e-include-host").checked;
+    const neededMode = document.getElementById("e-needed-mode").value;
     let needed = null; // unlimited
-    const neededEl = document.getElementById("e-needed");
-    if (neededEl) {
-      needed = parseInt(neededEl.value, 10);
-      if (!needed || needed < 1) return fail("Custom number of participants must be a whole number of at least 1.");
+    if (neededMode === "custom") {
+      needed = parseInt(document.getElementById("e-needed").value, 10);
+      if (!needed || needed < 1) return fail("Custom number of players must be a whole number of at least 1.");
     }
 
-    // Category-specific reads
-    const sportType = isSports
-      ? (getFieldValue("e-sport-type") === "Others"
-          ? (getFieldText("e-sport-type-custom") || "Others")
-          : getFieldValue("e-sport-type"))
-      : (game.sportType || "");
-    const skill = isSports ? getFieldValue("e-skill", game.skillLevel || "") : (game.skillLevel || "");
-    const clubName = isClub ? getFieldText("e-club-name") : (game.clubName || "");
-    const clubEmail = isClub ? getFieldText("e-club-email") : (game.clubEmail || "");
-    const picName = isClub ? getFieldText("e-pic-name") : (game.picName || "");
-    const picEmail = isClub ? getFieldText("e-pic-email") : (game.picEmail || "");
-    const picWhatsapp = isClub ? getFieldText("e-pic-whatsapp") : (game.picWhatsapp || game.hostWhatsapp || "");
-    const eventName = isClub ? getFieldText("e-event-name") : (game.eventName || "");
-    const eligibility = isClub ? getFieldValue("e-eligibility", game.eligibility || "") : (game.eligibility || "");
-    const posterLink = isClub ? getFieldText("e-poster-link") : (game.posterLink || "");
-    const pickup = isRide ? getFieldText("e-pickup") : (game.pickup || "");
-    const dest = isRide ? getFieldText("e-dest") : (game.dest || "");
-    const extraStop = isRide ? getFieldValue("e-extra-stop", game.extraStop || "No") : (game.extraStop || "");
-    const luggage = isRide ? getFieldValue("e-luggage", game.luggage || "No") : (game.luggage || "");
-    const movieName = isMovie ? getFieldText("e-movie-name") : (game.movieName || "");
-    const pref = isMovie ? getFieldValue("e-pref", game.pref || "") : (game.pref || "");
-    const studyTopic = isStudy ? getFieldText("e-study-topic") : (game.studyTopic || "");
-    const meetingPoint = isStudy ? getFieldText("e-meeting-point") : (game.meetingPoint || "");
-    const studyVibe = isStudy ? getFieldValue("e-study-vibe", game.studyVibe || "") : (game.studyVibe || "");
-    const departFlex = isRide ? getFieldValue("e-depart-flex", game.departFlex || "Leaving Sharp") : (game.departFlex || "");
-
-    // Resolve the activity title from the edit form (category-aware), falling back
-    // to the existing stored title. Always defined before validation/save/emails.
-    const title = getFieldText("e-title")
-      || (isClub ? getFieldText("e-event-name")
-      : isRide ? getFieldText("e-dest")
-      : isMovie ? getFieldText("e-movie-name")
-      : isStudy ? getFieldText("e-study-topic")
-      : isSports ? (getFieldValue("e-sport-type") === "Others"
-          ? (getFieldText("e-sport-type-custom") || "Others")
-          : getFieldValue("e-sport-type", ""))
-      : "") || game.title || "";
-
+    if (!venue) return fail("Please enter a venue name.");
     if (!date) return fail("Please pick a date.");
-    if (date < todayMalaysia()) return fail(`Activity date cannot be earlier than today (${todayMalaysia()}, Malaysia time).`);
+    if (date < todayMalaysia()) return fail(`Game date cannot be earlier than today (${todayMalaysia()}, Malaysia time).`);
     if (!start) return fail("Please pick a start time.");
-    if (!isRide) {
-      if (!end) return fail("Please pick an end time.");
-      if (start === end) return fail("End Time cannot be the same as Start Time. (Overnight activities like 10:00 PM – 12:00 AM are fine!)");
-    }
-    if (!venue && !isRide && !isStudy) return fail("Please enter the venue.");
-    if (isRide && (!pickup || !dest)) return fail("Please enter both the Pickup Point and Destination.");
-    if (isClub && !eventName) return fail("Please enter the Event Name.");
-    if (isSports && sportType === "Others" && !getFieldText("e-sport-type-custom")) return fail("Please enter the custom sport name.");
+    if (!end) return fail("Please pick an end time.");
+    if (start === end) return fail("End Time cannot be the same as Start Time. (Overnight games like 10:00 PM – 12:00 AM are fine!)");
     let price = 0, totalCost = null;
     if (pricingMode === "split") {
       totalCost = totalRaw === "" ? 0 : parseFloat(totalRaw);
@@ -2810,76 +4055,70 @@
       price = priceRaw === "" ? 0 : parseFloat(priceRaw);
       if (isNaN(price) || price < 0) return fail("Price must be 0 or a positive number.");
     }
-    // Group / eligibility / walk-in fields kept in sync on edit
-    const groupLinkEl = document.getElementById("e-group-link");
-    const whatsappGroupLink = groupLinkEl ? groupLinkEl.value.trim() : (game.whatsappGroupLink || "");
 
     // Cap validation: cannot set the limit below the current approved count
     const approved = approvedCount(game);
     if (needed !== null && needed < approved) {
-      return fail(`Cannot set the limit to ${needed} — you currently have ${approved} approved participant(s). Remove excess approved participants first, or choose Unlimited.`);
+      return fail(`Cannot set the limit to ${needed} — you currently have ${approved} approved player(s). Remove excess approved players first, or choose Unlimited.`);
     }
 
     try {
       // Detect exactly what changed so approved participants get a precise update email.
-      // Only "important" details trigger the email (description-only edits do not).
-      const changes = [];
-      const track = (label, oldV, newV) => {
-        const o = (oldV ?? "") === "" ? "(none)" : String(oldV);
-        const n = (newV ?? "") === "" ? "(none)" : String(newV);
-        if (String(oldV ?? "") !== String(newV ?? "")) changes.push(`${label}: ${o} → ${n}`);
+      // Covers all 5 categories: schedule/location, pricing/split, and category/host/PIC
+      // details. Human-readable "Label: old → new" entries; only IMPORTANT fields trigger
+      // the update email (description-only edits never notify).
+      const fmtMY = (d) => {
+        if (!d) return "(none)";
+        const dt = new Date(`${d}T00:00:00`);
+        return isNaN(dt) ? d : dt.toLocaleDateString("en-MY", { day: "numeric", month: "short" });
       };
-      const newEffectiveVenue = venue || pickup || meetingPoint || "";
+      const fmtT = (t) => {
+        if (!t) return "(none)";
+        const [h, m] = t.split(":").map(Number);
+        const ampm = h >= 12 ? "PM" : "AM";
+        const hh = h % 12 === 0 ? 12 : h % 12;
+        return `${hh}:${String(m || 0).padStart(2, "0")} ${ampm}`;
+      };
+      const changes = [];
+      const pushChange = (label, before, after) => {
+        if (String(before ?? "") !== String(after ?? "")) changes.push(`${label}: ${before || "(none)"} → ${after || "(none)"}`);
+      };
       // Core schedule & location
-      track("Venue / Route", game.venue, newEffectiveVenue);
-      track("Date", game.date, date);
-      if (game.startTime !== start || (game.endTime || "") !== end) {
-        track("Time", formatTimeWindow(game.date, game.startTime, game.endTime) || "(none)", formatTimeWindow(date, start, end));
+      if (game.date !== date) pushChange("Date", fmtMY(game.date), fmtMY(date));
+      if (game.startTime !== start || game.endTime !== end) pushChange("Time", `${fmtT(game.startTime)} – ${fmtT(game.endTime)}`, `${fmtT(start)} – ${fmtT(end)}`);
+      if (game.departFlex !== undefined) pushChange("Departure Flexibility", game.departFlex, getFieldValue("e-depart-flex", game.departFlex));
+      pushChange("Venue / Location", game.venue, venue);
+      if (document.getElementById("e-meeting-point")) pushChange("Meeting Point", game.meetingPoint, getFieldText("e-meeting-point"));
+      if (document.getElementById("e-pickup")) pushChange("Pickup", game.pickup, getFieldText("e-pickup"));
+      if (document.getElementById("e-dest")) pushChange("Destination", game.dest, getFieldText("e-dest"));
+      if (document.getElementById("e-extra-stop")) pushChange("Extra Stop", game.extraStop, getFieldValue("e-extra-stop", game.extraStop));
+      // Pricing & split settings (only when the displayed price actually differs)
+      if (game.pricingMode !== pricingMode || parseFloat(game.pricePerPerson) !== price || (game.totalCost ?? null) !== totalCost || (game.includeHost ?? true) !== includeHost) {
+        const before = priceDisplay(game), after = priceDisplay({ ...game, pricingMode, pricePerPerson: price, totalCost, includeHost });
+        if (before !== after) changes.push(`Fee / Split Cost: ${before} → ${after}`);
       }
-      track("Meeting Point", game.meetingPoint, meetingPoint);
-      // Pricing & split settings
-      const oldPrice = priceDisplay(game);
-      const newPrice = priceDisplay({ ...game, pricingMode, pricePerPerson: price, totalCost, includeHost });
-      if (oldPrice !== newPrice) changes.push(`Fee / Split Cost: ${oldPrice} → ${newPrice}`);
-      if ((game.playersNeeded ?? null) !== needed) track("Spots Needed", playersNeededLabel(game), playersNeededLabel({ playersNeeded: needed }));
-      // Category & host contact details
-      track("Title", game.title, title);
-      if (isClub) {
-        track("Event Name", game.eventName || game.title, eventName);
-        track("Club Name", game.clubName, clubName);
-        track("PIC Name", game.picName, picName);
-        track("PIC Email", game.picEmail, picEmail);
-        track("PIC WhatsApp", game.picWhatsapp || game.hostWhatsapp, picWhatsapp);
-      }
-      const newWalkIn = isClub ? (getFieldValue("e-reg-mode", "approval") === "walkin") : (game.walkIn || false);
-      track("Walk-in Welcome", game.walkIn === true ? "On" : "Off", newWalkIn ? "On" : "Off");
-      if (isSports) track("Sport Type", game.sportType || game.sport, sportType);
-      if (isRide) {
-        track("Pickup Point", game.pickup || game.venue, pickup);
-        track("Destination", game.dest, dest);
-        track("Extra Stop", game.extraStop, extraStop);
-        track("Departure Flexibility", game.departFlex, departFlex);
-      }
-      if (isMovie) track("Movie / Hang-Out Name", game.movieName, movieName);
-      if (isStudy) {
-        track("Study Topic", game.studyTopic, studyTopic);
-        track("Study Vibe", game.studyVibe, studyVibe);
-      }
-
+      if ((game.playersNeeded ?? null) !== needed) pushChange("Spots Needed", playersNeededLabel(game), playersNeededLabel({ playersNeeded: needed }));
+      // Category & identity details (inputs render only when present in the edit form)
+      if (document.getElementById("e-title")) pushChange("Title", game.title, getFieldText("e-title"));
+      if (document.getElementById("e-event-name")) pushChange("Event Name", game.eventName, getFieldText("e-event-name"));
+      if (document.getElementById("e-club-name")) pushChange("Club", game.clubName, getFieldText("e-club-name"));
+      if (document.getElementById("e-movie-name")) pushChange("Movie", game.movieName, getFieldText("e-movie-name"));
+      if (document.getElementById("e-study-topic")) pushChange("Study Topic", game.studyTopic, getFieldText("e-study-topic"));
+      if (document.getElementById("e-sport-type")) pushChange("Sport Type", game.sportType, getFieldValue("e-sport-type", game.sportType));
+      if (document.getElementById("e-reg-mode")) pushChange("Walk-in Welcome", game.walkIn ? "On" : "Off", getFieldValue("e-reg-mode", game.walkIn ? "approval" : "walkin") === "walkin" ? "On" : "Off");
+      if (document.getElementById("e-hostname")) pushChange("Host Name", game.hostName, getFieldText("e-hostname"));
+      if (document.getElementById("e-host-whatsapp")) pushChange("Host WhatsApp", game.hostWhatsapp, getFieldText("e-host-whatsapp"));
+      if (document.getElementById("e-host-email")) pushChange("Host Email", game.hostEmail, getFieldText("e-host-email"));
+      if (document.getElementById("e-picname")) pushChange("PIC Name", game.picName, getFieldText("e-picname"));
+      if (document.getElementById("e-pic-whatsapp")) pushChange("PIC WhatsApp", game.picWhatsapp, getFieldText("e-pic-whatsapp"));
+      if (document.getElementById("e-pic-email")) pushChange("PIC Email", game.picEmail, getFieldText("e-pic-email"));
       const gameStartISO = date && start ? new Date(`${date}T${start}:00+08:00`).toISOString() : "";
+      const groupLinkEl = document.getElementById("e-group-link");
+      const whatsappGroupLink = groupLinkEl ? groupLinkEl.value.trim() : (game.whatsappGroupLink || "");
       await updateDoc(doc(db, "games", currentManageGameId), {
-        category, sport: category,
-        title: title || eventName || movieName || dest || studyTopic || game.title || "",
-        venue: newEffectiveVenue, date, startTime: start, endTime: end,
+        venue, date, startTime: start, endTime: end,
         pricingMode, pricePerPerson: price, totalCost, includeHost,
         playersNeeded: needed,
-        sportType, skill,
-        eventName, eligibility, posterLink,
-        pickup, dest, extraStop, luggage, departFlex,
-        movieName, pref, studyTopic, meetingPoint, studyVibe,
-        clubName, clubEmail, picName, picEmail, picWhatsapp,
-        regMode: isClub ? (getFieldValue("e-reg-mode", game.regMode || "approval")) : (game.regMode || "approval"),
-        walkIn: isClub ? getFieldValue("e-reg-mode", "approval") === "walkin" : (game.walkIn || false),
         whatsappGroupLink,
         gameStartISO,
         reminderSent: false, // reset so the 1-day-before reminder can fire for the new schedule
@@ -2887,21 +4126,14 @@
           .map(r => ({ name: r.nickname || "", email: r.email || "", whatsapp: r.whatsapp || "" }))
       });
       showToast("✅ Changes saved! Activity details updated.");
-      // Notify confirmed participants only when an important detail actually changed
-      // (description-only edits send nothing) and at least one has an email address.
-      const approvedRoster = (game.joinRequests || []).filter(r => r.status === "approved" && r.email);
-      // Post-event guard: never email participants about an activity that already ended
-      if (changes.length > 0 && approvedRoster.length > 0 && !isActivityEnded({ ...game, date, startTime: start, endTime: end })) {
+      // Notify approved participants only when IMPORTANT details changed
+      // (description/notes-only edits and activities with no approved roster send nothing)
+      if (changes.length > 0) {
         const updatedActivity = {
           ...game,
-          title: title || game.title || "",
-          venue: newEffectiveVenue, date, startTime: start, endTime: end,
+          venue, date, startTime: start, endTime: end,
           pricingMode, pricePerPerson: price, totalCost, includeHost,
-          playersNeeded: needed, sportType,
-          eventName, clubName, picName, picEmail, picWhatsapp,
-          pickup, dest, extraStop, luggage, departFlex,
-          movieName, studyTopic, meetingPoint, studyVibe,
-          walkIn: newWalkIn
+          playersNeeded: needed
         };
         await sendDetailsUpdatedEmails(updatedActivity, changes);
       }
@@ -3078,6 +4310,7 @@
   // Country-code dropdowns: reveal custom input on "Other…"
   setupCountryCode("h-cc", "h-cc-custom");
   setupCountryCode("j-cc", "j-cc-custom");
+  setupCountryCode("auth-cc", "auth-cc-custom");
   setupCountryCode("h-pic-cc", "h-pic-cc-custom");
 
   // Sports "Others" sport-type: reveal custom input
@@ -3815,6 +5048,199 @@
     a.click();
     a.remove();
     showToast("⬇️ Archived collage downloaded!");
+  };
+
+  // ============================================================
+  // ADMIN PORTAL — credentials Nottadmin / Nottpassword (sessionStorage).
+  // Three moderation queues: Club & Society account requests, Club & Events
+  // Society event approvals + platform-wide event deletion, NottsToday posts.
+  // ============================================================
+  const ADMIN_USER = "Nottadmin";
+  const ADMIN_PASS = "Nottpassword";
+  function isAdmin() { return sessionStorage.getItem("nottkaki_admin") === "1"; }
+  window.openAdminGate = function () {
+    document.getElementById("admin-gate-error").textContent = "";
+    document.getElementById("admin-user").value = "";
+    document.getElementById("admin-pass").value = "";
+    document.getElementById("admin-gate-modal").classList.add("open");
+  };
+  window.adminSignIn = function () {
+    const errEl = document.getElementById("admin-gate-error");
+    errEl.textContent = "";
+    const u = document.getElementById("admin-user").value.trim();
+    const p = document.getElementById("admin-pass").value;
+    if (u === ADMIN_USER && p === ADMIN_PASS) {
+      sessionStorage.setItem("nottkaki_admin", "1");
+      closeModal("admin-gate-modal");
+      openAdminDashboard();
+    } else {
+      errEl.textContent = "Invalid admin username or password.";
+    }
+  };
+  window.adminSignOut = function () {
+    sessionStorage.removeItem("nottkaki_admin");
+    closeModal("admin-dashboard-modal");
+    showToast("Admin session ended.");
+  };
+  window.adminSwitchTab = function (tab) {
+    document.querySelectorAll("#admin-tabs .chip").forEach(c => c.classList.toggle("active", c.dataset.atab === tab));
+    renderAdminPanel(tab);
+  };
+  async function openAdminDashboard() {
+    document.getElementById("admin-dashboard-modal").classList.add("open");
+    renderAdminPanel("clubs");
+  }
+  let adminClubCache = [];
+  async function loadAdminClubs() {
+    const snap = await getDocs(collection(db, "notts_users"));
+    adminClubCache = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    return adminClubCache;
+  }
+  async function loadNottsTodayPosts() {
+    const snap = await getDocs(collection(db, "notts_today"));
+    return snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  }
+  function renderAdminPanel(tab) {
+    const panel = document.getElementById("admin-panel");
+    if (!panel) return;
+    panel.innerHTML = '<p class="empty">Loading…</p>';
+    if (tab === "clubs") renderAdminClubs(panel);
+    else if (tab === "events") renderAdminEvents(panel);
+    else renderAdminPosts(panel);
+  }
+  // ---- Queue 1: Club & Society account requests ----
+  async function renderAdminClubs(panel) {
+    await loadAdminClubs();
+    const pending = adminClubCache.filter(u => u.accountType === "club_society" && u.clubStatus === "pending");
+    const approved = adminClubCache.filter(u => u.accountType === "club_society" && u.clubStatus === "approved");
+    const rejected = adminClubCache.filter(u => u.accountType === "club_society" && u.clubStatus === "rejected");
+    const clubRow = (u, actions) => `
+      <div class="me-card">
+        <div class="me-top">
+          <span class="me-title">${escapeHtml(u.clubName || "(unnamed club)")}</span>
+          <span class="status-tag ${u.clubStatus === "approved" ? "me-status-confirmed" : "me-status-pending"}">${escapeHtml(u.clubStatus || "pending")}</span>
+        </div>
+        <div class="me-meta">
+          👤 ${escapeHtml(u.fullName || u.nickname || "—")} · ${escapeHtml(u.email || "—")}<br>
+          📱 +${escapeHtml(u.whatsapp || "—")} · Role: ${escapeHtml(u.clubRole || "—")}
+        </div>
+        <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">${actions}</div>
+      </div>`;
+    panel.innerHTML =
+      `<h3 style="margin-bottom:8px;">Pending Requests (${pending.length})</h3>` +
+      (pending.length ? pending.map(u => clubRow(u, `
+        <button class="btn small" onclick="adminApproveClub('${u.id}')">✅ Approve Club Account</button>
+        <button class="btn small danger" onclick="adminRejectClub('${u.id}')">Reject / Downgrade</button>`)).join("")
+        : '<p class="empty">No pending club account requests.</p>') +
+      `<h3 style="margin:16px 0 8px;">Approved Club & Society Accounts (${approved.length})</h3>` +
+      (approved.length ? approved.map(u => clubRow(u, `
+        <button class="btn small danger" onclick="adminRejectClub('${u.id}')">Revoke / Downgrade</button>`)).join("")
+        : '<p class="empty">No approved club accounts yet.</p>') +
+      (rejected.length ? `<h3 style="margin:16px 0 8px;">Rejected (${rejected.length})</h3>` + rejected.map(u => clubRow(u, `
+        <button class="btn small" onclick="adminApproveClub('${u.id}')">Approve Again</button>`)).join("") : "");
+  }
+  window.adminApproveClub = async function (uid) {
+    try {
+      await updateDoc(doc(db, "notts_users", uid), { clubStatus: "approved" });
+      showToast("✅ Club account approved — they can now host Club & Events Society events.");
+      renderAdminPanel("clubs");
+    } catch (e) { showToast("Action failed: " + e.message); }
+  };
+  window.adminRejectClub = async function (uid) {
+    try {
+      await updateDoc(doc(db, "notts_users", uid), { clubStatus: "rejected" });
+      showToast("Club account rejected / downgraded to student-level access.");
+      renderAdminPanel("clubs");
+    } catch (e) { showToast("Action failed: " + e.message); }
+  };
+  // ---- Queue 2: Club event approvals + platform event deletion ----
+  async function renderAdminEvents(panel) {
+    const pending = games.filter(g => g.approvalStatus === "pending");
+    const published = games.filter(g => !g.approvalStatus || g.approvalStatus === "approved");
+    const rejected = games.filter(g => g.approvalStatus === "rejected");
+    const evRow = (g, badge, actions) => `
+      <div class="me-card">
+        <div class="me-top">
+          <span class="me-title">${escapeHtml(activityDisplay(g) || "Activity")}</span>
+          ${badge}
+        </div>
+        <div class="me-meta">
+          📅 ${escapeHtml(g.date || "—")} ${g.startTime ? "· ⏰ " + escapeHtml(g.startTime) : ""}<br>
+          📍 ${escapeHtml(g.venue || "—")} · 👤 Host: ${escapeHtml(g.hostName || g.picName || "—")}<br>
+          🏛️ Club: ${escapeHtml(g.clubName || "—")}
+        </div>
+        <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">${actions}</div>
+      </div>`;
+    panel.innerHTML =
+      `<h3 style="margin-bottom:8px;">Pending Event Approvals (${pending.length})</h3>` +
+      (pending.length ? pending.map(g => evRow(g, '<span class="status-tag pending-badge">Pending Admin Approval</span>', `
+        <button class="btn small" onclick="adminApproveEvent('${g.id}')">✅ Approve Event</button>
+        <button class="btn small danger" onclick="adminRejectEvent('${g.id}')">Reject Event</button>`)).join("")
+        : '<p class="empty">No pending club events.</p>') +
+      (rejected.length ? `<h3 style="margin:16px 0 8px;">Rejected Events (${rejected.length})</h3>` + rejected.map(g => evRow(g, '<span class="status-tag status-pending">Rejected</span>', `
+        <button class="btn small" onclick="adminApproveEvent('${g.id}')">Approve Event</button>
+        <button class="btn small danger" onclick="adminDeleteEvent('${g.id}')">Delete Event</button>`)).join("") : "") +
+      `<h3 style="margin:16px 0 8px;">All Published Events (${published.length})</h3>` +
+      (published.length ? published.map(g => evRow(g, '<span class="status-tag me-status-confirmed">Published</span>', `
+        <button class="btn small danger" onclick="adminDeleteEvent('${g.id}')">Delete Event</button>`)).join("")
+        : '<p class="empty">No published events.</p>');
+  }
+  async function requireAdmin() {
+    if (!isAdmin()) { showToast("Admin session expired — please sign in again."); openAdminGate(); return false; }
+    return true;
+  }
+  window.adminApproveEvent = async function (id) {
+    if (!(await requireAdmin())) return;
+    try {
+      await updateDoc(doc(db, "games", id), { approvalStatus: "approved" });
+      showToast("✅ Event approved — now visible on the public feed.");
+      renderAdminPanel("events");
+    } catch (e) { showToast("Action failed: " + e.message); }
+  };
+  window.adminRejectEvent = async function (id) {
+    if (!(await requireAdmin())) return;
+    try {
+      await updateDoc(doc(db, "games", id), { approvalStatus: "rejected" });
+      showToast("Event rejected — hidden from the public feed.");
+      renderAdminPanel("events");
+    } catch (e) { showToast("Action failed: " + e.message); }
+  };
+  window.adminDeleteEvent = async function (id) {
+    if (!(await requireAdmin())) return;
+    const g = games.find(x => x.id === id);
+    if (!confirm(`Delete "${activityDisplay(g) || "this event"}"? This cannot be undone.`)) return;
+    try {
+      await deleteDoc(doc(db, "games", id));
+      showToast("Event deleted. 🗑️");
+      renderAdminPanel("events");
+    } catch (e) { showToast("Action failed: " + e.message); }
+  };
+  // ---- Queue 3: NottsToday post moderation ----
+  async function renderAdminPosts(panel) {
+    const posts = await loadNottsTodayPosts();
+    if (posts.length === 0) { panel.innerHTML = '<p class="empty">No NottsToday posts.</p>'; return; }
+    panel.innerHTML =
+      `<h3 style="margin-bottom:8px;">NottsToday Posts (${posts.length})</h3>` +
+      posts.map(p => `
+        <div class="me-card">
+          <div style="display:flex;gap:12px;align-items:flex-start;">
+            ${p.imageDataUrl || p.image ? `<img src="${escapeHtml(p.imageDataUrl || p.image)}" alt="Post" style="width:72px;height:72px;object-fit:cover;border-radius:12px;" />` : ""}
+            <div style="min-width:0;">
+              <div class="me-title">${escapeHtml(p.nickname || "Anonymous")}</div>
+              <div class="me-meta">${escapeHtml(p.caption || "(no caption)")}<br>📅 ${escapeHtml(p.day || "")}</div>
+              <button class="btn small danger" style="margin-top:8px;" onclick="adminDeletePost('${p.id}')">Delete Post</button>
+            </div>
+          </div>
+        </div>`).join("");
+  }
+  window.adminDeletePost = async function (id) {
+    if (!(await requireAdmin())) return;
+    if (!confirm("Delete this NottsToday post immediately?")) return;
+    try {
+      await deleteDoc(doc(db, "notts_today", id));
+      showToast("Post deleted. 🗑️");
+      renderAdminPanel("posts");
+    } catch (e) { showToast("Action failed: " + e.message); }
   };
 
   window.__nottkakiReady = true;
