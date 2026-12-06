@@ -1831,6 +1831,12 @@
     if (diE) diE.classList.toggle("active", browse);
     if (diN) diN.classList.toggle("active", tab === "nottstoday");
     if (browse) renderGames();
+    // Start the NottsToday live feed whenever the tab opens (any entry point)
+    if (tab === "nottstoday") {
+      const label = document.getElementById("nt-date-label");
+      if (label) label.textContent = ntToday();
+      if (typeof ntStartFeed === "function") ntStartFeed();
+    }
     window.scrollTo({ top: 0 });
   }
   window.switchTab = switchTab;
