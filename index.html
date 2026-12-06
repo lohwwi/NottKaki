@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
 <title>NottKaki — UNM Campus Activity Hub</title>
 <!-- Apple Liquid Glass typography: Plus Jakarta Sans (display), Instrument Sans (body), Source Code Pro (tabular) -->
 <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -68,7 +68,7 @@
     --radius-squircle: 28px;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  html, body { overflow-x: clip; }
+  html, body { overflow-x: hidden; max-width: 100vw; }
   body {
     font-family: "Instrument Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     color: var(--text);
@@ -139,6 +139,7 @@
   .glass-header .brand-name { font-family: "Plus Jakarta Sans", sans-serif; font-weight: 700; font-size: 1.05rem; color: var(--text); line-height: 1.1; }
   .glass-header .brand-sub { font-size: 0.66rem; font-weight: 500; color: var(--muted); }
   .header-search { position: relative; flex: 1; max-width: 420px; }
+  .hero-search { display: none; } /* desktop: header search is used */
   .header-search .search-icon { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); font-size: 0.95rem; opacity: 0.55; pointer-events: none; }
   .header-search input { width: 100%; padding-left: 38px; }
   .header-spacer { flex: 1; }
@@ -209,6 +210,7 @@
     .modal-backdrop { padding: 8px; }
     .glass-header { padding: 8px 10px; }
     .header-search { display: none; }
+    .hero-search { display: flex; }
     .glass-header .auth-name, .glass-header .brand-sub { display: none; }
     .glass-header .brand-icon { width: 30px; height: 30px; font-size: 0.95rem; }
     #header-create-cta { display: none; }
@@ -750,6 +752,11 @@
     <section class="col-feed" id="section-browse">
       <!-- Hero Liquid Glass surface -->
       <div class="glass hero-glass" style="margin-bottom:22px;">
+        <!-- Mobile-only search (desktop uses the header search bar) -->
+        <label class="header-search hero-search" style="max-width:none;">
+          <span class="search-icon">🔍</span>
+          <input type="search" id="feed-search-mobile" class="glass-input" placeholder="Search activities, venues, hosts…" oninput="onFeedSearchMobile()" aria-label="Search campus activities" />
+        </label>
         <div class="hero-eyebrow-row">
           <span class="hero-chip" id="hero-date-chip">UNM · CAMPUS</span>
           <span class="hero-chip tertiary"><span class="pulse-dot"></span><span id="hero-live-count">0 live now</span></span>
@@ -1792,6 +1799,13 @@
     if (typeof renderGames === "function") renderGames();
   });
   applyDeviceMode();
+  // Re-run detection immediately once the DOM is fully parsed (guards against
+  // layout shifts on phones where the script races initial layout).
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", applyDeviceMode);
+  } else {
+    applyDeviceMode();
+  }
 
   // ---- Header search: filters the feed live ----
   let feedSearchQuery = "";
@@ -1800,6 +1814,15 @@
     renderGames();
   }
   window.onFeedSearch = onFeedSearch;
+  // Mobile hero search feeds the same query state as the header search
+  window.onFeedSearchMobile = function () {
+    const el = document.getElementById("feed-search-mobile");
+    const headerEl = document.getElementById("feed-search");
+    const q = (el?.value || "").trim().toLowerCase();
+    if (headerEl) headerEl.value = el?.value || "";
+    feedSearchQuery = q;
+    renderGames();
+  };
 
   // ---- Create flow: step 1 category bubbles -> step 2 tailored form (inside the drawer) ----
   let selectedCategory = "";
