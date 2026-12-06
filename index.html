@@ -1278,10 +1278,10 @@
   // ============================================================
   const EMAIL_CONFIG = {
     enabled: true, // set to false to disable email notifications
-    publicKey: "AlsS_ARLv2tlyzjTY",
+    publicKey: "l1cypetmfDNIlHITj",
     serviceId: "service_2l1bhke",
-    hostJoinTemplateId: "template_c60izrr",       // sent TO THE HOST when someone requests to join
-    playerUniversalTemplateId: "template_7gudea6" // one universal template for ALL player notifications
+    hostJoinTemplateId: "template_wh1nycq",       // sent TO THE HOST when someone requests to join
+    playerUniversalTemplateId: "template_82u3bcn" // one universal template for ALL player notifications
   };
 
   // ---- Global state ----
@@ -2661,7 +2661,7 @@
     }
   }
 
-  // Game creation confirmation — params-only payload: template_7gudea6 renders the greeting,
+  // Game creation confirmation — params-only payload: template_82u3bcn renders the greeting,
   // GAME SUMMARY, HOST CONTACT DETAILS and WHAT TO DO NEXT sections itself, so we pass
   // individual fields (no full email body in message_body, no duplicate sections).
   const sendGameCreatedEmail = (game) => {
@@ -2833,7 +2833,7 @@
     );
 
   // 6) Event Details Updated — broadcast changed fields to all approved participants
-  // Uses template_7gudea6 via sendPlayerNotification (which calls buildEmailPayloadFields),
+  // Uses template_82u3bcn via sendPlayerNotification (which calls buildEmailPayloadFields),
   // so the template variables stay exactly the same.
   const sendDetailsUpdatedEmails = (game, changes) => {
     const changeList = changes.map(c => `• ${c}`).join("\n");
@@ -4055,6 +4055,8 @@
         <input id="e-needed" type="number" min="1" step="1" value="${unlimited ? "" : escapeHtml(String(game.playersNeeded))}" />
         <div class="helper" id="e-cap-note" style="margin-top:6px;">Currently ${approvedCount(game)} approved player(s). You cannot set the limit below this number.</div>
       </div>
+      <label for="e-notes">Activity Description / Notes</label>
+      <textarea id="e-notes" rows="4" maxlength="500" placeholder="What should participants know? (e.g. what to bring, meeting details)" style="width:100%;border-radius:16px;background:rgba(255,255,255,0.75);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,0.65);box-shadow:inset 0 1px 0 0 rgba(255,255,255,0.9);padding:12px 14px;font-size:0.9rem;font-family:inherit;color:var(--text);resize:vertical;min-height:88px;">${escapeHtml(game.description || "")}</textarea>
       <button class="btn" onclick="saveGameEdits()">💾 Save Changes</button>
       <p class="error-msg" id="edit-error"></p>
     </div>
@@ -4188,6 +4190,11 @@
       if (document.getElementById("e-picname")) pushChange("PIC Name", game.picName, getFieldText("e-picname"));
       if (document.getElementById("e-pic-whatsapp")) pushChange("PIC WhatsApp", game.picWhatsapp, getFieldText("e-pic-whatsapp"));
       if (document.getElementById("e-pic-email")) pushChange("PIC Email", game.picEmail, getFieldText("e-pic-email"));
+      // Description / notes: read the editable textarea and persist to the same field
+      // the cards and detail views read (description), plus the legacy notes alias
+      const notesEl = document.getElementById("e-notes");
+      const notes = notesEl ? notesEl.value.trim() : (game.description || "");
+      if (notesEl && notes !== (game.description || "")) pushChange("Notes", game.description || "(none)", notes || "(none)");
       const gameStartISO = date && start ? new Date(`${date}T${start}:00+08:00`).toISOString() : "";
       const groupLinkEl = document.getElementById("e-group-link");
       const whatsappGroupLink = groupLinkEl ? groupLinkEl.value.trim() : (game.whatsappGroupLink || "");
@@ -4196,6 +4203,8 @@
         pricingMode, pricePerPerson: price, totalCost, includeHost,
         playersNeeded: needed,
         whatsappGroupLink,
+        description: notes,
+        notes: notes, // legacy alias kept in sync
         gameStartISO,
         reminderSent: false, // reset so the 1-day-before reminder can fire for the new schedule
         approvedPlayers: (game.joinRequests || []).filter(r => r.status === "approved")
@@ -4213,6 +4222,9 @@
         };
         await sendDetailsUpdatedEmails(updatedActivity, changes);
       }
+      // Also refresh immediately so the new description shows without waiting for the snapshot
+      renderGames();
+      if (currentManageGameId && pinVerified) renderManagePanel();
       // renderManagePanel + cards refresh automatically via the live onSnapshot feed
     } catch (e) {
       fail("Could not save changes: " + e.message);
