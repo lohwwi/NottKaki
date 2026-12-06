@@ -202,9 +202,20 @@
     main { padding: 12px 16px 32px; }
     .hero-glass { padding: 16px; }
     .hero-glass h1 { font-size: 1.35rem; }
-    .chip-row { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; padding-bottom: 4px; }
+    /* ---- Category/time filter strips: w-full, contained, touch-scrollable ----
+       (equivalent of w-full max-w-full min-w-0 flex items-center gap-2 overflow-x-auto pb-1) */
+    .chip-row {
+      display: flex; align-items: center; gap: 8px;
+      width: 100%; max-width: 100%; min-width: 0;
+      overflow-x: auto; -webkit-overflow-scrolling: touch;
+      padding: 0 0 4px; scrollbar-width: none;
+    }
     .chip-row::-webkit-scrollbar { display: none; }
-    .chip-row .chip { flex-shrink: 0; white-space: nowrap; }
+    /* ---- Compact chips (shrink-0 px-3 py-1.5 text-xs rounded-full whitespace-nowrap) ---- */
+    .chip-row .chip {
+      flex: 0 0 auto; padding: 6px 12px; font-size: 0.72rem; font-weight: 700;
+      border-radius: 999px; white-space: nowrap;
+    }
     .modal { max-width: calc(100vw - 24px) !important; padding: 18px 16px; }
     .modal.create-modal { max-width: calc(100vw - 16px) !important; }
     .modal-backdrop { padding: 8px; }
@@ -215,6 +226,48 @@
     .glass-header .brand-icon { width: 30px; height: 30px; font-size: 0.95rem; }
     #header-create-cta { display: none; }
     dialog.glass-drawer { width: min(86vw, 320px); }
+    /* ---- Overflow containment: flex/grid children default to min-width:auto which
+       lets nowrap chips, wide buttons, and long text push content past the viewport ---- */
+    .hero-glass, .hero-eyebrow-row, .hero-search, .header-search,
+    .main-grid, .col-feed, #games-list, .card, .game-card, .game-top,
+    .game-meta, .game-actions, .roster, .club-row { min-width: 0; max-width: 100%; }
+    /* Chip strips scroll horizontally INSIDE themselves, never the page */
+    .chip-row { min-width: 0; max-width: 100%; }
+    .chip-row .chip { white-space: nowrap; }
+    /* Header bar children also contained */
+    .glass-header-inner > * { min-width: 0; }
+    /* Buttons: labels wrap cleanly instead of pushing width (Share etc. stay nowrap via ellipsis) */
+    .btn { max-width: 100%; }
+    .btn.small, .game-actions .btn { white-space: normal; text-align: center; }
+    /* Long words (emails, URLs, venues) break inside cards */
+    .card, .me-card, .me-title, .me-meta { overflow-wrap: anywhere; }
+    /* ---- Compact event cards on mobile (Quad Liquid Glass proportions) ---- */
+    /* 16px outer margins already from main; tighter rhythm between cards */
+    #games-list { margin: 0; }
+    #games-list .card { margin-bottom: 12px; }
+    /* Compact card padding + squircle corners (rounded-2xl); desktop keeps 28px via :root */
+    .card, .game-card, .glass { border-radius: 16px; }
+    .card.game-card { padding: 14px; }
+    /* Never let long content stretch the card */
+    .card, .game-card, .game-top, .game-actions { min-width: 0; max-width: 100%; }
+    .game-top > span { min-width: 0; }
+    /* Compact typography (text-base title, text-xs meta) */
+    .game-sport { font-size: 1rem; line-height: 1.35; }
+    .game-meta { font-size: 0.75rem; line-height: 1.5; margin-top: 6px; word-break: break-word; overflow-wrap: anywhere; }
+    .badge { font-size: 0.68rem; padding: 2px 8px; }
+    .status-tag { font-size: 0.68rem; }
+    .tag-pill { font-size: 0.68rem; }
+    .player-count { font-size: 0.78rem; margin-top: 6px; }
+    .roster-title { font-size: 0.72rem; }
+    /* Compact, full-width-fit action buttons (py-2 / text-xs) */
+    .game-actions { gap: 6px; margin-top: 10px; }
+    .game-actions .btn, .game-actions .btn.small {
+      min-width: 0; padding: 8px 10px; font-size: 0.75rem; font-weight: 700;
+      flex: 1 1 auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .game-actions .btn.wa-btn { flex: 0 0 auto; }
+    /* Media-height cap for any card media/banner if present */
+    .game-card img, .card img { max-height: 128px; width: 100%; object-fit: cover; }
   }
   .hero-glass { padding: 24px; display: flex; flex-direction: column; gap: 14px; }
   .hero-eyebrow-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
