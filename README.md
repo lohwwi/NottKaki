@@ -12,7 +12,7 @@ Built for the \*\*ILMUcode: Jom Bina\*\* hackathon.
 
 \## Live Demo
 
-\- \*\*Live App:\*\* \[https://lohwwi.github.io/NottKaki/]
+\- \*\*Live App:\*\* \[https://lohwwi.github.io/NottKaki/]/
 
 
 
@@ -46,7 +46,7 @@ Built for the \*\*ILMUcode: Jom Bina\*\* hackathon.
 
 \## Quick Walkthrough for Judges
 
-1\. Open \*\*\[https://lohwwi.github.io/NottKaki/] on desktop or mobile view.
+1\. Open \*\*\[https://lohwwi.github.io/NottKaki/]/ on desktop or mobile view.
 
 2\. Browse the activity feed, filter by category, or open an activity card to view spots, host details, and confirmed participants.
 
